@@ -17,7 +17,7 @@
 # Popisy commitů 5, 7 a 8 to proto zmiňují.
 #
 # Spuštění:
-#   cd /Users/zdenekdias/.gemini/antigravity/scratch/auratest-ai
+#   cd /Users/zdenekdias/Projects/auratest-ai
 #   bash scripts/commit-pqc-sbom.sh
 #
 set -euo pipefail
