@@ -127,7 +127,7 @@ fi
 
 # Adresáře pro artefakty musí existovat a patřit uživateli z kontejneru.
 #
-# Kontejner běží jako `pwuser` (UID 1000), ne jako root — viz Dockerfile.
+# Kontejner běží pod neprivilegovaným UID 1000 (viz Dockerfile).
 # Když adresáře předem neexistují, Docker je při bind mountu založí jako
 # root:root a aplikace do nich nezapíše. Projeví se to až za běhu jako
 # „EACCES: permission denied" u screenshotů a videí, tedy dávno po tom, co
