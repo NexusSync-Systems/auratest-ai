@@ -88,6 +88,8 @@ export function rulesForAudit(slug) {
 /** Lidský název skenu do spisu. */
 export const AUDIT_TITLES = {
   ...Object.fromEntries(Object.entries(EU_WEB_AUDITS).map(([slug, { title }]) => [slug, title])),
+  'monitor-page': 'Test dostupnosti stránky (HTTP)',
+  'monitor-form': 'Test formuláře (HTTP)',
   'analyze-nis2': 'Bezpečnostní hlavičky a TLS (NIS2 § 14)',
   'ai-act-audit': 'Povinnosti podle čl. 50 AI Act',
   'analyze-cra': 'Soupis komponent (CRA, SBOM)',
@@ -139,6 +141,14 @@ export function verdictsForAudit(slug, result) {
   }
 
   switch (slug) {
+    case 'monitor-page':
+    case 'monitor-form':
+      return [{
+        key: slug,
+        label: AUDIT_TITLES[slug],
+        ok: typeof result.ok === 'boolean' ? result.ok : null,
+        rationale: result.error || (result.ok ? 'HTTP kontrola uspěla.' : 'HTTP kontrola neuspěla.'),
+      }];
     case 'analyze-nis2': {
       // JEDEN ŘÁDEK NA JEDNO PRAVIDLO V ROZSAHU.
       //

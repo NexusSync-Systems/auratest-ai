@@ -26,8 +26,8 @@ import {
   Wrench,
   History as HistoryIcon,
 } from 'lucide-react';
-import { doc, setDoc, getDoc, collection, addDoc } from 'firebase/firestore';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { firebaseAuth, firebaseDb } from './lib/firebase.js';
 import { formatRedactedText, getDomain } from './lib/format.jsx';
 import { complianceColor, complianceLabel, obligationColor, obligationLabel, pqcColor, pqcLabel, ekoTridaLabel, ekoTridaColor, ekoHodnoty, ekoPuvod, popisUmisteni, headerStateLabel } from './lib/compliance.js';
@@ -112,6 +112,7 @@ export default function App() {
   // a přihlášený na úvodní stránce.
   const [activeTab, setActiveTab] = useRoutedTab(authState);
   const [sessions, setSessions] = useState([]);
+  const [historyError, setHistoryError] = useState(false);
   const [euWebLoading, setEuWebLoading] = useState(false);
   const [euWebResult, setEuWebResult] = useState(null);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
@@ -258,11 +259,12 @@ export default function App() {
   const fetchSessions = async () => {
     try {
       const res = await authFetch('/api/sessions');
-      if (res.ok) {
-        const data = await res.json();
-        setSessions(prev => (JSON.stringify(prev) === JSON.stringify(data)) ? prev : data);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setHistoryError(false);
+      setSessions(prev => (JSON.stringify(prev) === JSON.stringify(data)) ? prev : data);
     } catch (e) {
+      setHistoryError(true);
       console.error('Nepodařilo se stáhnout relace:', e);
     }
   };
@@ -666,18 +668,6 @@ export default function App() {
         ],
         limit
       );
-
-      if (user) {
-        try {
-          await addDoc(collection(firebaseDb, 'users', user.uid, 'history'), {
-            type: 'all_in_one',
-            url: agentUrl,
-            timestamp: new Date().toISOString(),
-          });
-        } catch (e) {
-          console.error("Nepodařilo se uložit historii testu:", e);
-        }
-      }
     } catch (e) {
       console.error("Komplexní audit selhal:", e);
     } finally {
@@ -1517,6 +1507,10 @@ export default function App() {
     || cookieResult || aiActResult || chaosResult || monitorPageResult
     || monitorFormResult || securityAnalysisResult
   );
+
+  useEffect(() => {
+    if (user && activeTab === 'history' && !isAnyAuditLoading) fetchSessions();
+  }, [user, activeTab, isAnyAuditLoading]);
 
   const runState = runStatus({
     localRunning: isRunning,
@@ -2809,7 +2803,10 @@ export default function App() {
               viz components/HistoryList.jsx. */}
           {user && activeTab === 'history' && (
             <div className="card" style={{ maxWidth: '900px' }}>
-              <HistoryList
+              {historyError && (
+                <p role="alert">Historii se nepodařilo načíst. <button type="button" onClick={fetchSessions}>Načíst znovu</button></p>
+              )}
+              {(!historyError || sessions.length > 0) && <HistoryList
                 sessions={sessions}
                 authFetch={authFetch}
                 onOpenDetail={(id) => { setSelectedSessionId(id); setActiveTab('agent'); }}
@@ -2817,7 +2814,7 @@ export default function App() {
                 onExportJson={stahniJson}
                 onSlack={odesliNaSlack}
                 slackNastaven={Boolean(profileSlackWebhook)}
-              />
+              />}
             </div>
           )}
 

@@ -2306,6 +2306,7 @@ async function recordComplianceScan({ slug, url, userId, result }) {
       checks: [],
       verdict: null,
       ruleRefs: [],
+      saved: false,
       ledger: { recorded: false, error: err.message },
     };
   }
@@ -2321,7 +2322,7 @@ async function recordComplianceScan({ slug, url, userId, result }) {
   } catch (err) {
     console.error(`Uložení skenu ${slug} selhalo:`, err.message);
     sessionData.ledger = { recorded: false, error: `Běh se nepodařilo uložit: ${err.message}` };
-    return sessionData;
+    return { ...sessionData, saved: false };
   }
 
   recordInLedger(sessionData, sessionData.ruleRefs);
@@ -2335,7 +2336,7 @@ async function recordComplianceScan({ slug, url, userId, result }) {
     console.error(`Doplnění otisku k skenu ${slug} selhalo:`, err.message);
   }
 
-  return sessionData;
+  return { ...sessionData, saved: true };
 }
 
 /** Sestaví běh předpisové kontroly. Oddělené, aby šlo testovat bez databáze. */
@@ -2406,6 +2407,7 @@ for (const [slug, auditFn] of Object.entries(URL_AUDITS)) {
         ...result,
         record: {
           sessionId: session.id,
+          saved: session.saved,
           recorded: session.ledger?.recorded === true,
           recordHash: session.ledger?.hash || null,
           ruleRefs: session.ruleRefs,
@@ -2510,6 +2512,7 @@ app.post('/api/auraguard/monitor-page', authenticateToken, urlGuard((req) => req
       await sendSlackNotification(channel, 'NexusSync Web Assurance: VÝPADEK WEBU', `Stránka *${target.url}* neodpovídá správně!`, true, blocks, 'uptime');
     }
     
+    await recordComplianceScan({ slug: 'monitor-page', url: req.safeUrl, userId: req.user.userId, result });
     res.json(result);
   } catch (error) {
     console.error('Monitor Page error:', error);
@@ -2532,6 +2535,7 @@ app.post('/api/auraguard/monitor-form', authenticateToken, urlGuard((req) => req
       await sendSlackNotification(channel, 'NexusSync Web Assurance: CHYBA FORMULÁŘE', `Formulář na *${target.url}* selhal v odeslání.`, true, blocks, 'uptime');
     }
     
+    await recordComplianceScan({ slug: 'monitor-form', url: req.safeUrl, userId: req.user.userId, result });
     res.json(result);
   } catch (error) {
     console.error('Monitor Form error:', error);
