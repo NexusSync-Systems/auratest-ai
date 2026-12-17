@@ -9,20 +9,28 @@ balíčků se drží přes `overrides`, protože je jejich rodiče samy nezvedno
 zranitelné `<1.13.6`: `getAuthContext` může za jistých konfigurací vrátit
 neověřené certifikáty jako ověřené.
 
-`@firebase/firestore` deklaruje `~1.9.0` a **žádná verze firebase to nemění** —
-ověřeno u 12.19.0, 13.0.0 i 13.2.0, všechny pořád `~1.9.0`. Upgrade firebase
-tedy nepomůže, zvednout to jde jen tímhle override.
+**Od firebase 13.5.x tenhle override nic nevynucuje.** Dřív tu stálo, že
+`@firebase/firestore` deklaruje `~1.9.0` a žádná verze firebase to nemění
+(ověřovalo se u 12.19.0, 13.0.0 a 13.2.0). To přestalo platit: firestore 4.21.0,
+který přichází s firebase 13.5.1, deklaruje rovnou `~1.14.7`. Čistá instalace
+samotného `firebase@13.5.x` bez jakéhokoli override nainstaluje 1.14.7 a audit
+je i tak čistý.
 
-Override proto vystupuje z deklarovaného rozsahu o čtyři minory. Že je to
-bezpečné, stojí na měření, ne na odhadu:
+Override tedy nově leží **uvnitř** deklarovaného rozsahu, ne čtyři minory nad
+ním. Nechává se tu jako spodní mez pro případ, že by některá budoucí verze
+firebase rozsah zase snížila — ne proto, že by bez něj něco nefungovalo.
 
-- **`@grpc/grpc-js` v sestaveném bundlu vůbec není.** Grep přes všech šest
-  chunků v `dist/assets/` vrací nulu. Firestore má zvlášť vstup pro Node
-  (`dist/index.node.cjs.js`) a pro prohlížeč (`dist/index.esm.js`); vite
-  bere ten druhý a ten jede přes WebChannel, ne přes gRPC.
-- Build po zavedení override dává **bajtově shodné výstupy** — stejné hashe
-  chunků jako předtím.
-- Celá sada frontendových testů prochází beze změny.
+Že je to bezpečné, stojí dál na měření, ne na odhadu:
+
+- **Kód `@grpc/grpc-js` v sestaveném bundlu není.** Grep přes chunky
+  v `dist/assets/` vrací nulu pro `@grpc/grpc-js`, `proto-loader`,
+  `ChannelCredentials` i `makeClientConstructor`. Jediné, co na řetězec
+  `grpc` sedí, je název volby `grpcFlowControlWindow` ve validaci nastavení
+  firestore — tedy identifikátor, ne gRPC transport. (Do firebase 12 nesedělo
+  ani to, proto tu dřív stálo prostě „vrací nulu".)
+- Firestore má zvlášť vstup pro Node (`dist/index.node.cjs.js`) a pro prohlížeč
+  (`dist/index.esm.js`); vite bere ten druhý a ten jede přes WebChannel.
+- Celá sada frontendových testů prochází beze změny (315/315).
 
 Jinými slovy: ten balíček se v téhle aplikaci nikdy nenačte. Override je tu
 proto, aby `npm audit` nehlásil nález, se kterým nejde nic jiného udělat —
