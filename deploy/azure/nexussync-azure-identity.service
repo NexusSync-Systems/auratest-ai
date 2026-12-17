@@ -1,0 +1,18 @@
+[Unit]
+Description=NexusSync Azure managed identity socket
+
+[Service]
+User=azureuser
+RuntimeDirectory=nexussync-azure
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/nexussync-azure/pilot-identity-broker.py
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

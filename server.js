@@ -1,3 +1,4 @@
+import { archivePdf, recordPilotTelemetry } from './azure-pilot.js';
 import { auditGeoBlocking, geoBlockConfigured } from './geo-block-audit.js';
 import { reportFilename, reportHostname } from './report-filename.js';
 import { EU_WEB_AUDITS } from './eu-web-rules.js';
@@ -815,6 +816,7 @@ app.get('/api/case-file', authenticateToken, (req, res, next) => {
   if (req.query.format === 'pdf') return browserSlotGuard(req, res, next);
   return next();
 }, async (req, res) => {
+  const startedAt = Date.now();
   try {
     const { from, to, format = 'json' } = req.query;
 
@@ -861,6 +863,19 @@ app.get('/api/case-file', authenticateToken, (req, res, next) => {
       const hosts = new Set(caseFile.runs.map(({ target }) => reportHostname(target)).filter(Boolean));
       const host = hosts.size > 1 ? 'vice-webu' : [...hosts][0];
       const filename = reportFilename(host, 'spis-skenu');
+      let archiveStatus = 'served';
+      try {
+        const archiveId = await archivePdf(pdf);
+        if (archiveId) {
+          res.setHeader('X-Report-Archive-Id', archiveId);
+          archiveStatus = 'archived';
+        }
+      } catch {
+        archiveStatus = 'archive-unavailable';
+        res.setHeader('X-Report-Archive-Status', 'unavailable');
+        console.warn('PDF se podařilo vytvořit, ale soukromé úložiště je nedostupné.');
+      }
+      recordPilotTelemetry('pdf', 'case-file', archiveStatus, startedAt);
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}.pdf"`);
       return res.send(pdf);
@@ -868,6 +883,7 @@ app.get('/api/case-file', authenticateToken, (req, res, next) => {
 
     return res.status(400).json({ error: 'Neznámý formát. Použij json nebo pdf.' });
   } catch (err) {
+    if (req.query.format === 'pdf') recordPilotTelemetry('pdf', 'case-file', 'failed', startedAt);
     console.error('Export spisu selhal:', err);
     res.status(500).json({ error: err.message });
   }
@@ -2389,6 +2405,7 @@ function geoUrlGuard(req, res, next) {
 for (const [slug, auditFn] of Object.entries(URL_AUDITS)) {
   const validateTarget = slug === 'eu-geo-blocking' ? geoUrlGuard : urlGuard();
   app.post(`/api/auraguard/${slug}`, authenticateToken, heavyLimiter, browserSlotGuard, validateTarget, async (req, res) => {
+    const startedAt = Date.now();
     try {
       const options = AUDIT_OPTIONS[slug] ? AUDIT_OPTIONS[slug](req.body) : undefined;
       const result = await auditFn(req.safeUrl, options);
@@ -2406,6 +2423,9 @@ for (const [slug, auditFn] of Object.entries(URL_AUDITS)) {
       // `evidence` (odkud SBOM pochází) a rozšíření odpovědi ho tiše
       // přepsalo — ztráta doložitelnosti právě v tom skenu, který ji
       // vypisuje nejpodrobněji.
+      const outcome = result.navigationError ? 'inconclusive'
+        : session.saved ? 'completed' : 'history-unavailable';
+      recordPilotTelemetry('audit', slug, outcome, startedAt);
       res.json({
         ...result,
         record: {
@@ -2419,6 +2439,7 @@ for (const [slug, auditFn] of Object.entries(URL_AUDITS)) {
         },
       });
     } catch (err) {
+      recordPilotTelemetry('audit', slug, 'failed', startedAt);
       console.error(`Audit ${slug} selhal:`, err);
       res.status(500).json({ error: `Audit ${slug} selhal.` });
     }
