@@ -34,6 +34,24 @@ updates:
           - playwright-core
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # ESLint 10 tu zatím nejde nainstalovat. `eslint-plugin-jsx-a11y` peeruje
+      # na `eslint ^3 || ... || ^9` a verze s podporou desítky nevyšla — poslední
+      # je 6.10.2 (stav 17. 12. 2026). Skupina `dev-dependencies` na tom padla
+      # dvakrát: #90 i #105, pokaždé na `npm ci`, a tedy všech 5 kontrol.
+      #
+      # Plugin zahodit nejde: vynucuje tři a11y pravidla a celý nástroj je
+      # o EAA/WCAG. Bez tohohle `ignore` by Dependabot skupinu generoval
+      # donekonečna zablokovanou a bral s sebou i bumpy, které projdou.
+      #
+      # Blokuje se jen major. Pozor: `ignore` se vztahuje i na bezpečnostní
+      # aktualizace, takže kdyby na eslint vyšlo advisory řešitelné až majorem,
+      # Dependabot ho sám nenavrhne — je to potřeba zvednout ručně, nebo tenhle
+      # záznam odstranit, až jsx-a11y desítku podpoří.
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
