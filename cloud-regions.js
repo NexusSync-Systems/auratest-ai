@@ -53,6 +53,11 @@ const AWS = {
   'us-gov-east-1': 'US', 'us-gov-west-1': 'US',
   'ca-central-1': 'CA', 'ca-west-1': 'CA',
   'sa-east-1': 'BR',
+  // Chile. V hlavní tabulce regionů v General Reference NENÍ, ale
+  // uživatelská příručka RDS ho vede jako „South America (Chile)"
+  // s endpointem `rds.sa-west-1.amazonaws.com`. Země tedy pochází
+  // z dokumentace AWS, ne z názvu.
+  'sa-west-1': 'CL',
   'mx-central-1': 'MX',
   // Asie a Tichomoří
   // `ap-east-2` je Tchaj-pej, ne Hongkong — ověřeno v tabulce regionů AWS.
@@ -105,6 +110,12 @@ const AZURE = {
   'chilecentral': 'CL',
   // Asie a Tichomoří
   'eastasia': 'HK', 'southeastasia': 'SG',
+  // POZOR, není to Singapur jako `southeastasia`. Seznam Microsoftu
+  // uvádí „Southeast Asia 3 | 3 | Malaysia West | Senai | Malaysia |
+  // southeastasia3" — tedy MALAJSIE. Učebnicový důvod, proč se v tomhle
+  // souboru neodvozuje ze zeměpisného názvu: číslo na konci tu neznamená
+  // další region téže země.
+  'southeastasia3': 'MY',
   'japaneast': 'JP', 'japanwest': 'JP',
   'koreacentral': 'KR', 'koreasouth': 'KR',
   'australiaeast': 'AU', 'australiasoutheast': 'AU',
@@ -115,6 +126,9 @@ const AZURE = {
   // Blízký východ a Afrika
   'uaenorth': 'AE', 'uaecentral': 'AE',
   'qatarcentral': 'QA',
+  // Dammám. Název obsahuje zemi, kterou Microsoft potvrzuje i ve sloupci
+  // Geography („Saudi Arabia") — stejný případ jako `norwayeast` níž.
+  'saudiarabiaeast': 'SA',
   'israelcentral': 'IL',
   'southafricanorth': 'ZA', 'southafricawest': 'ZA',
 
@@ -215,15 +229,40 @@ export const REGION_MAPS = MAPY;
  * REGIONY, KTERÉ POSKYTOVATEL ZVEŘEJŇUJE, ALE NEPŘIZNÁVÁ.
  *
  * Skript pro obnovu snímku hlásí regiony, které neumíme převést na zemi.
- * Ke dni 18. 9. 2026 jich bylo sedm; dva z nich (`aws:GLOBAL`,
- * `gcp:global`) jsou globální a zemi nemají ze své podstaty. U zbylých
- * pěti jsem prošel oficiální dokumentaci poskytovatelů:
+ * Ke dni 18. 9. 2026 jich bylo sedm, ke dni 17. 12. 2026 osm. Dva z nich
+ * (`aws:GLOBAL`, `gcp:global`) jsou globální a zemi nemají ze své podstaty;
+ * ty sem nepatří a nikdy patřit nebudou.
  *
- *   gcp:asia-southeast3   → DOPLNĚNO (TH, Bangkok) — je v tabulce zón
+ * Při kontrole 17. 12. 2026 se dokumentace u tří z nich pohnula, takže
+ * se doplnily výš:
+ *
+ *   azure:saudiarabiaeast → SA, Dammám
+ *     learn.microsoft.com/azure/reliability/regions-list:
+ *     „Saudi Arabia East | 3 | N/A | Dammam | Saudi Arabia | saudiarabiaeast"
+ *     Řádek nese ikonu „coming soon", legenda ji popisuje jako preview.
+ *     Zemi to nemění — rozsahy už Microsoft vydává.
+ *
+ *   azure:southeastasia3 → MY, Senai
+ *     Tentýž seznam: „Southeast Asia 3 | 3 | Malaysia West | Senai |
+ *     Malaysia | southeastasia3". Rovněž preview.
+ *     NENÍ to Singapur, ačkoli `southeastasia` Singapur je.
+ *
+ *   aws:sa-west-1 → CL, Chile
+ *     docs.aws.amazon.com/AmazonRDS/.../Concepts.RegionsAndAvailabilityZones:
+ *     „South America (Chile) | sa-west-1 | rds.sa-west-1.amazonaws.com"
+ *     Pozor na nesoulad: v hlavní tabulce regionů v General Reference
+ *     (docs.aws.amazon.com/general/latest/gr/rande.html) `sa-west-1` NENÍ —
+ *     je tam jen `sa-east-1` (São Paulo). Zemi tedy doopravdy dokumentuje
+ *     jen příručka RDS. To je pořád dokumentace poskytovatele, ne odhad,
+ *     ale stojí za to vědět, že je zapsaná na jednom místě.
+ *
+ * Zbylé tři v dokumentaci pořád nejsou, ověřeno 17. 12. 2026:
+ *
  *   gcp:europe-west15     → V DOKUMENTACI NENÍ
- *   aws:me-west-1         → V DOKUMENTACI NENÍ
- *   aws:sa-west-1         → V DOKUMENTACI NENÍ
- *   azure:northeurope2    → V DOKUMENTACI NENÍ
+ *   aws:me-west-1         → V DOKUMENTACI NENÍ (ani v General Reference,
+ *                            ani v příručce RDS; Izrael je `il-central-1`)
+ *   azure:northeurope2    → V DOKUMENTACI NENÍ (seznam uvádí jen
+ *                            `northeurope` = Irsko)
  *
  * Ověřeno, že nejde o chybu našeho zpracování: názvy služeb u těch
  * rozsahů odpovídají poskytovateli (`AzureCloud.northeurope2`,
@@ -233,21 +272,23 @@ export const REGION_MAPS = MAPY;
  *
  * ZEMI K NIM NEDOPLŇUJEME, I KDYŽ SE NABÍZÍ.
  * `northeurope2` vypadá na Irsko (Azure má `northeurope` = Irsko),
- * `me-west-1` na Izrael, `sa-west-1` na Chile. Všechno to jsou ale
- * dohady z názvu — a přesně proti tomu stojí celý tenhle soubor:
- * `eu-west-2` je Londýn, tedy MIMO EHP, ačkoli prefix říká „eu".
- * Doplnit zemi podle názvu by znamenalo vyrobit důkazní tvrzení
- * z domněnky.
+ * `me-west-1` na Izrael. Jsou to ale dohady z názvu — a přesně proti tomu
+ * stojí celý tenhle soubor: `eu-west-2` je Londýn, tedy MIMO EHP, ačkoli
+ * prefix říká „eu". Doplnit zemi podle názvu by znamenalo vyrobit důkazní
+ * tvrzení z domněnky.
+ *
+ * Že ta opatrnost není přehnaná, ukázal právě `southeastasia3`: podle názvu
+ * by to byl další region tam, kde je `southeastasia`, tedy Singapur. Ve
+ * skutečnosti je v Malajsii. Odhad z názvu by u něj vyrobil špatnou zemi,
+ * a tím i špatný závěr o EHP.
  *
  * Adresa v takovém regionu proto vyjde jako NEPRŮKAZNÁ. To je správně:
  * poskytovatel ji zná, my nevíme kde leží, a report to tak napíše.
  *
- * Až poskytovatel region ohlásí, doplní se sem s citací — stejně jako
- * `asia-southeast3` výš.
+ * Až poskytovatel region ohlásí, doplní se sem s citací.
  */
 export const REGIONY_BEZ_DOKUMENTACE = Object.freeze([
   'gcp:europe-west15',
   'aws:me-west-1',
-  'aws:sa-west-1',
   'azure:northeurope2',
 ]);
