@@ -1,5 +1,6 @@
 import NewsletterEmlCheck from './components/NewsletterEmlCheck.jsx';
 import EuWebReport from './components/EuWebReport.jsx';
+import { reportFilename, reportHostname } from '../../report-filename.js';
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
@@ -72,6 +73,22 @@ const VYHRADA_POKRYTI = {
   vycerpano: 'Bez nálezu, ale na stránce nebylo co ovládat — agent neprovedl žádnou akci.',
 };
 
+function printReport(url, type, timestamp) {
+  const title = document.title;
+  const reportType = { all_in_one: 'komplexni', http_page: 'dostupnost', http_form: 'formular' }[type] || type;
+  const label = !reportType || reportType === 'agent' ? 'sken' : `sken-${reportType.replace(/^eu-/, '')}`;
+  document.title = reportFilename(reportHostname(url), label, timestamp);
+  const restore = () => { document.title = title; };
+  window.addEventListener('afterprint', restore, { once: true });
+  try {
+    window.print();
+  } catch (error) {
+    window.removeEventListener('afterprint', restore);
+    restore();
+    throw error;
+  }
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   // Tři stavy, ne dva: `null` = Firebase ještě neodpověděl.
@@ -115,6 +132,7 @@ export default function App() {
   const [historyError, setHistoryError] = useState(false);
   const [euWebLoading, setEuWebLoading] = useState(false);
   const [euWebResult, setEuWebResult] = useState(null);
+  const auditReportTarget = useRef(null);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [activeSession, setActiveSession] = useState(null);
   // Vynucené znovunačtení detailu session, i když se `selectedSessionId`
@@ -1103,6 +1121,8 @@ export default function App() {
       return;
     }
 
+    auditReportTarget.current = { url: agentUrl, type: selectedTestType, timestamp: new Date().toISOString() };
+
     if (EU_TEST_TYPES.some(({ id }) => id === selectedTestType)) {
       clearAllResults();
       setActiveSession(null);
@@ -1245,7 +1265,7 @@ export default function App() {
       // Tisk až po překreslení — jinak by prohlížeč sáhl po dokumentu,
       // který ještě nese předchozí stav.
       await new Promise((r) => setTimeout(r, 300));
-      window.print();
+      printReport(data.url, data.auditSlug, data.timestamp);
     } catch (err) {
       alert(`Záznam se nepodařilo připravit k tisku: ${err.message}`);
     }
@@ -1512,6 +1532,16 @@ export default function App() {
     if (user && activeTab === 'history' && !isAnyAuditLoading) fetchSessions();
   }, [user, activeTab, isAnyAuditLoading]);
 
+  const printCurrentReport = () => {
+    const session = maCoTisknout ? null : activeSession;
+    const audit = maCoTisknout ? auditReportTarget.current : null;
+    printReport(
+      session?.url || audit?.url || agentUrl,
+      session ? session.auditSlug : audit?.type || selectedTestType,
+      session?.timestamp || audit?.timestamp,
+    );
+  };
+
   const runState = runStatus({
     localRunning: isRunning,
     auditsLoading: isAnyAuditLoading,
@@ -1749,7 +1779,7 @@ export default function App() {
                 <button
                   className="btn"
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={printCurrentReport}
                   title={isRunning
                     ? 'Vytiskne stav v okamžiku tisku. Dokument to sám uvádí.'
                     : 'Exportovat report do PDF'}
@@ -2176,7 +2206,7 @@ export default function App() {
                          Výsledky Auditu
                        </h2>
                        <div style={{ display: 'flex', gap: '8px' }}>
-                         <button className="btn" type="button" onClick={() => window.print()} style={{ backgroundColor: 'var(--accent)', color: 'white', padding: '8px 16px', fontSize: '0.9rem' }}>
+                         <button className="btn" type="button" onClick={printCurrentReport} style={{ backgroundColor: 'var(--accent)', color: 'white', padding: '8px 16px', fontSize: '0.9rem' }}>
                             <Printer size={16} style={{ marginRight: '6px' }} /> Generovat PDF Report
                          </button>
                          <button className="btn" type="button" onClick={handleSendToSlack} style={{ backgroundColor: '#2eb67d', color: 'white', padding: '8px 16px', fontSize: '0.9rem' }}>

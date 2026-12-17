@@ -1,4 +1,5 @@
 import { auditGeoBlocking, geoBlockConfigured } from './geo-block-audit.js';
+import { reportFilename, reportHostname } from './report-filename.js';
 import { EU_WEB_AUDITS } from './eu-web-rules.js';
 import { auditEuWebPage } from './eu-web-audit.js';
 import express from 'express';
@@ -857,9 +858,11 @@ app.get('/api/case-file', authenticateToken, (req, res, next) => {
     if (format === 'pdf') {
       const html = renderCaseFileHtml(caseFile);
       const pdf = await renderCaseFilePdf(html);
-      const stamp = new Date().toISOString().slice(0, 10);
+      const hosts = new Set(caseFile.runs.map(({ target }) => reportHostname(target)).filter(Boolean));
+      const host = hosts.size > 1 ? 'vice-webu' : [...hosts][0];
+      const filename = reportFilename(host, 'spis-skenu');
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="spis-auditu-${stamp}.pdf"`);
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}.pdf"`);
       return res.send(pdf);
     }
 
