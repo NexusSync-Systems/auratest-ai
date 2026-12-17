@@ -1,3 +1,4 @@
+import NewsletterEmlCheck from './components/NewsletterEmlCheck.jsx';
 import EuWebReport from './components/EuWebReport.jsx';
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -1873,6 +1874,8 @@ export default function App() {
                     <div style={{ backgroundColor: '#1e1e1e', borderLeft: `4px solid ${selectedTestData.color}`, padding: '12px 16px', borderRadius: '4px', marginBottom: '16px', fontSize: '0.9rem', color: '#a1a1aa' }}>
                       {selectedTestData.desc}
                     </div>
+
+                    {selectedTestType === 'cz-newsletter' && <NewsletterEmlCheck />}
 
                     <div className="form-group-row" style={{ marginTop: '-8px' }}>
                       <div className="form-group">
