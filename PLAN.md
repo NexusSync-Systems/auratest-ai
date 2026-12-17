@@ -156,6 +156,11 @@ doručení registračního rozhodnutí. Poptávka je průběžná, ne nárazová
   tak a je to přirozený nosič pro důkazy ze skeneru.
 - **Mapování na opatření § 14** (~2,5 týdne): přehled pokrytí se stavem
   `mimo dosah nástroje` — bez procentuálního skóre shody.
+- **Zabezpečení e-mailové domény** (~1,5 týdne): SPF, DMARC, DKIM,
+  MTA-STS, TLS-RPT, DNSSEC, CAA. Zvenčí plně měřitelné, takže dává jasné
+  splněno / nesplněno. Specifikace a navazující body (ověření vlastnictví
+  domény, limit skenů, subdomény z CT logů, bezplatný rychlý sken) jsou
+  v `docs/SPEC-email-domena.md`.
 - **Prohloubení skeneru** (~3 týdny): TLS do hloubky, kvalita CSP, bezpečnost
   cookies, fingerprinting knihoven místo prázdného SBOM.
 
