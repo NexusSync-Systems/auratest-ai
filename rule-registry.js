@@ -1,3 +1,4 @@
+import { EU_WEB_AUDITS } from './eu-web-rules.js';
 /**
  * Registr kontrol s verzemi.
  *
@@ -36,6 +37,11 @@ import { createHash } from 'crypto';
 
 /** @type {Rule[]} */
 const RULE_LIST = [
+  ...Object.values(EU_WEB_AUDITS).flatMap(({ rules }) =>
+    rules.map(({ id, version, title, legalBasis, source, method, limits, manual }) => ({
+      id, version, title, method: source ? `${legalBasis} (${source}). ${method}` : method, limits, ...(manual ? { automated: false } : {}),
+    }))
+  ),
   // ── NIS2: bezpečnostní hlavičky ────────────────────────────────────────
   {
     id: 'nis2.headers.hsts',

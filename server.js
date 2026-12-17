@@ -1,3 +1,6 @@
+import { auditGeoBlocking, geoBlockConfigured } from './geo-block-audit.js';
+import { EU_WEB_AUDITS } from './eu-web-rules.js';
+import { auditEuWebPage } from './eu-web-audit.js';
 import express from 'express';
 import http from 'http';
 import { randomUUID, timingSafeEqual } from 'crypto';
@@ -965,7 +968,7 @@ app.get('/api/capabilities', (req, res) => {
       ? ['ai', 'smart_monkey', 'monkey', 'smoke_test']
       : ['monkey', 'smoke_test'],
     // Compliance skenery na LLM nezávisí — běží vždycky.
-    complianceAudits: ['nis2', 'cra', 'cve', 'eaa', 'ai-act', 'gdpr', 'dora', 'green'],
+    complianceAudits: ['nis2', 'cra', 'cve', 'eaa', 'ai-act', 'gdpr', 'dora', 'green', ...Object.keys(EU_WEB_AUDITS).filter((slug) => slug !== 'eu-geo-blocking' || geoBlockConfigured())],
     // Kolik skenů smí běžet zároveň.
     //
     // Klient to potřebuje vědět, aby si dávkoval „komplexní audit". Dokud to
@@ -2219,7 +2222,28 @@ app.post('/api/auraguard/analyze-security', authenticateToken, async (req, res) 
 // kontrola. Teď je registrace tabulková: jedno místo = jeden urlGuard.
 // Cesty zůstávají stejné kvůli kompatibilitě s frontendem.
 // ─────────────────────────────────────────────────────────────────────────────
+async function auditCzechCheckout(url) {
+  const result = await auditEuWebPage(url, 'cz-checkout-a11y');
+  const check = result.checks.find(({ id }) => id === 'cz.checkout-a11y.axe');
+  try {
+    const accessibility = await auditAccessibility(url);
+    if (!accessibility.success || accessibility.navigationError) return result;
+    const { violations, incomplete } = accessibility;
+    check.state = violations.length ? 'observed' : incomplete.length ? 'manual-review' : 'not-observed';
+    check.evidence = [
+      `Automatická kontrola na ${result.observedUrl}: ${violations.length} typů nálezů, ${incomplete.length} typů vyžaduje ruční ověření.`,
+      ...violations.slice(0, 10).map(({ id, help }) => `${id} — ${help}`),
+    ];
+  } catch {
+    // Stav nezměřeno zachová zbytek výsledku při selhání axe.
+  }
+  return result;
+}
+
 const URL_AUDITS = {
+  ...Object.fromEntries(Object.keys(EU_WEB_AUDITS).map((slug) => [slug, slug === 'eu-geo-blocking'
+    ? auditGeoBlocking : (url) => auditEuWebPage(url, slug)])),
+  'cz-checkout-a11y': auditCzechCheckout,
   'analyze-accessibility': auditAccessibility,
   'analyze-nis2': auditNIS2AndPQC,
   'analyze-green-gdpr': auditGreenAndResidency,
@@ -2341,8 +2365,26 @@ function buildScanSession({ slug, url, userId, sessionId, result }) {
   return sessionData;
 }
 
+// Each regional probe resolves and pins its own target. Validating DNS here
+// would prevent comparison when the hostname fails to resolve in Sweden.
+function geoUrlGuard(req, res, next) {
+  try {
+    const raw = req.body?.url;
+    if (typeof raw !== 'string' || raw.length > 2000) throw new Error();
+    const url = new URL(raw);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error();
+    url.hash = '';
+    if (url.href.length > 2000) throw new Error();
+    req.safeUrl = url.href;
+    next();
+  } catch {
+    res.status(400).json({ error: 'Zadejte platnou veřejnou HTTP nebo HTTPS adresu bez přihlašovacích údajů.' });
+  }
+}
+
 for (const [slug, auditFn] of Object.entries(URL_AUDITS)) {
-  app.post(`/api/auraguard/${slug}`, authenticateToken, heavyLimiter, browserSlotGuard, urlGuard(), async (req, res) => {
+  const validateTarget = slug === 'eu-geo-blocking' ? geoUrlGuard : urlGuard();
+  app.post(`/api/auraguard/${slug}`, authenticateToken, heavyLimiter, browserSlotGuard, validateTarget, async (req, res) => {
     try {
       const options = AUDIT_OPTIONS[slug] ? AUDIT_OPTIONS[slug](req.body) : undefined;
       const result = await auditFn(req.safeUrl, options);

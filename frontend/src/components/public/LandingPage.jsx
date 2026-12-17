@@ -1,4 +1,5 @@
 import { Shield, Activity, Globe, FileText, Lock, AlertTriangle } from 'lucide-react';
+import { EU_TEST_TYPES, isTestAvailable } from '../../constants/testTypes.js';
 
 /**
  * Veřejná úvodní stránka.
@@ -67,7 +68,7 @@ const LIMITS = [
   'Verze knihovny zjištěná z bundlu je odhad z otisku. Bez ní se do databáze zranitelností nedotazujeme a knihovna zůstane neověřená.',
 ];
 
-export default function LandingPage({ onLogin, onSample }) {
+export default function LandingPage({ onLogin, onSample, capabilities }) {
   return (
     <div className="public-page">
       <header className="public-hero">
@@ -100,6 +101,18 @@ export default function LandingPage({ onLogin, onSample }) {
               </h3>
               <p className="public-card-ref">{ref}</p>
               <p>{what}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="public-section">
+        <h2>Kontroly obsahu a dostupnosti webu</h2>
+        <div className="public-grid">
+          {EU_TEST_TYPES.filter((test) => isTestAvailable(test, capabilities)).map(({ id, label, desc }) => (
+            <article key={id} className="public-card">
+              <h3>{label}</h3>
+              <p>{desc}</p>
             </article>
           ))}
         </div>

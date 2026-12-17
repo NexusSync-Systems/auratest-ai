@@ -1,3 +1,4 @@
+import EuWebReport from './components/EuWebReport.jsx';
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
@@ -53,7 +54,7 @@ import { authErrorMessage } from './lib/auth-errors.js';
 const SampleReport = lazyWithReload(() => import('./components/public/SampleReport.jsx'), 'sample-report');
 const PrintReport = lazyWithReload(() => import('./components/print/PrintReport.jsx'), 'print-report');
 import {
-  TEST_TYPES, IMPACT_COLORS, IMPACT_TRANSLATIONS, RULE_TRANSLATIONS,
+  TEST_TYPES, EU_TEST_TYPES, isTestAvailable, IMPACT_COLORS, IMPACT_TRANSLATIONS, RULE_TRANSLATIONS,
 } from './constants/testTypes.js';
 
 /**
@@ -110,6 +111,8 @@ export default function App() {
   // a přihlášený na úvodní stránce.
   const [activeTab, setActiveTab] = useRoutedTab(authState);
   const [sessions, setSessions] = useState([]);
+  const [euWebLoading, setEuWebLoading] = useState(false);
+  const [euWebResult, setEuWebResult] = useState(null);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [activeSession, setActiveSession] = useState(null);
   // Vynucené znovunačtení detailu session, i když se `selectedSessionId`
@@ -295,6 +298,7 @@ export default function App() {
 
   
   const clearAllResults = () => {
+    setEuWebResult(null);
     setA11yResult(null);
     setNis2Result(null);
     setGreenResult(null);
@@ -1108,6 +1112,30 @@ export default function App() {
       return;
     }
 
+    if (EU_TEST_TYPES.some(({ id }) => id === selectedTestType)) {
+      clearAllResults();
+      setActiveSession(null);
+      setEuWebLoading(true);
+      try {
+        const response = await authFetch(`/api/auraguard/${selectedTestType}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: agentUrl }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+        setEuWebResult({ ...result, slug: selectedTestType });
+        if (result.record?.saved === false) {
+          reportAuditError('Sken proběhl, ale jeho záznam se nepodařilo uložit do historie.');
+        }
+      } catch (err) {
+        reportAuditError(err.message);
+      } finally {
+        setEuWebLoading(false);
+      }
+      return;
+    }
+
     switch (selectedTestType) {
       case 'all_in_one': return handleRunAllTests();
       case 'agent': return handleRunTest(e);
@@ -1474,7 +1502,7 @@ export default function App() {
 
   // aiActLoading a chaosLoading tu dřív chyběly, takže při samostatném
   // spuštění těchto auditů se nezobrazil ani spinner.
-  const isAnyAuditLoading = a11yLoading || nis2Loading || greenLoading || craLoading
+  const isAnyAuditLoading = euWebLoading || a11yLoading || nis2Loading || greenLoading || craLoading
     || craVulnLoading || monitorPageLoading || monitorFormLoading || securityAnalysisLoading
     || cookieLoading || aiActLoading || chaosLoading;
 
@@ -1484,7 +1512,7 @@ export default function App() {
   // předpisové skeny — jejich shrnutí a sekce report umí a bez tohohle
   // by u nich tlačítko PDF v hlavičce chybělo.
   const maCoTisknout = Boolean(
-    a11yResult || nis2Result || greenResult || craResult || craVulnResult
+    euWebResult || a11yResult || nis2Result || greenResult || craResult || craVulnResult
     || cookieResult || aiActResult || chaosResult || monitorPageResult
     || monitorFormResult || securityAnalysisResult
   );
@@ -1533,6 +1561,7 @@ export default function App() {
   if (activeTab === 'landing') {
     return (
       <LandingPage
+        capabilities={capabilities}
         onLogin={() => setActiveTab('login')}
         onSample={() => setActiveTab('sample')}
       />
@@ -1834,7 +1863,7 @@ export default function App() {
                           value={selectedTestType}
                           onChange={(e) => setSelectedTestType(e.target.value)}
                         >
-                          {TEST_TYPES.map(t => (
+                          {TEST_TYPES.filter((test) => isTestAvailable(test, capabilities)).map(t => (
                             <option key={t.id} value={t.id}>{t.label}</option>
                           ))}
                         </select>
@@ -2139,7 +2168,7 @@ export default function App() {
                     <h3 style={{ marginTop: '20px', color: 'var(--text-main)' }}>Probíhá audit...</h3>
                     <p style={{ color: 'var(--text-secondary)' }}>Prosím čekejte, analyzujeme cíl a shromažďujeme data.</p>
                   </div>
-                ) : (a11yResult || cookieResult || nis2Result || greenResult || craResult
+                ) : (euWebResult || a11yResult || cookieResult || nis2Result || greenResult || craResult
                      || craVulnResult || monitorPageResult || monitorFormResult
                      /* aiActResult a chaosResult tu chyběly — jejich výsledky se nikdy nezobrazily */
                      || aiActResult || chaosResult || securityAnalysisResult) ? (
@@ -2158,6 +2187,8 @@ export default function App() {
                          </button>
                        </div>
                      </div>
+
+                     {euWebResult && <EuWebReport result={euWebResult} />}
 
                      {/* Shrnutí pro vedení — stejná data jako v PDF.
                          Sestavuje se mechanicky z verdiktů, ne modelem. */}
@@ -3735,6 +3766,7 @@ export default function App() {
           monitorPageResult={monitorPageResult}
           monitorFormResult={monitorFormResult}
           securityAnalysisResult={securityAnalysisResult}
+          euWebResult={euWebResult}
           chaosResult={chaosResult}
           selectedTestType={selectedTestType}
           authEmail={authEmail}

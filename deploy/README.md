@@ -381,3 +381,18 @@ doložit, který stav se obnovil.
 - **Kopie mimo lokalitu.** Druhý svazek na téže VM ochrání před selháním
   disku, ne před ztrátou celého stroje nebo regionu.
 - **Šifrování snímků.** Záloha obsahuje adresy auditovaných webů zákazníků.
+
+## Geo-blocking na pilotu
+
+Švédský pilot používá pro druhé měření SSH profil `geo-block-probe` z
+`/run/geo-probe/ssh_config`. Pilotní Compose override připojuje adresář s tímto
+profilem, jeho privátním klíčem a ověřeným `known_hosts` jen pro čtení.
+Proměnné `GEO_BLOCK_LOCAL=SE` a `GEO_BLOCK_PEER=DE` zpřístupní kontrolu ve výběru
+testů.
+
+Na německém bodu běží pro každý požadavek jednorázově `geo-block-probe.js` pod
+účtem `nexussync-geo`. Spolu s ním jsou v `/opt/nexussync-geo-probe` moduly
+`geo-block-http.js`, `ssrf-guard.js`, `safe-fetch.js` a `package.json` s
+`"type": "module"`. Klíč povoluje pouze pevně určený příkaz s časovým limitem
+z IP adresy pilotu. Proces očekává na stdin JSON s polem `url` a vrací stavy HTTP,
+adresy přesměrování bez parametrů a případné hlavičky `Content-Language`.

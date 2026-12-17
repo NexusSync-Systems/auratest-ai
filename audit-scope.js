@@ -1,3 +1,4 @@
+import { EU_WEB_AUDITS } from './eu-web-rules.js';
 /**
  * Které pravidlo registru vyhodnocuje který sken — a jak z výsledku číst
  * verdikt (D5).
@@ -33,6 +34,7 @@ import { ruleRef, getRule } from './rule-registry.js';
  * odkaz na verzi, která nikdy neexistovala.
  */
 export const AUDIT_RULE_SCOPE = {
+  ...Object.fromEntries(Object.entries(EU_WEB_AUDITS).map(([slug, { rules }]) => [slug, rules.filter(({ manual }) => !manual).map(({ id }) => id)])),
   'analyze-nis2': [
     'nis2.headers.hsts',
     'nis2.headers.csp',
@@ -85,6 +87,7 @@ export function rulesForAudit(slug) {
 
 /** Lidský název skenu do spisu. */
 export const AUDIT_TITLES = {
+  ...Object.fromEntries(Object.entries(EU_WEB_AUDITS).map(([slug, { title }]) => [slug, title])),
   'analyze-nis2': 'Bezpečnostní hlavičky a TLS (NIS2 § 14)',
   'ai-act-audit': 'Povinnosti podle čl. 50 AI Act',
   'analyze-cra': 'Soupis komponent (CRA, SBOM)',
@@ -108,6 +111,32 @@ export const AUDIT_TITLES = {
  */
 export function verdictsForAudit(slug, result) {
   if (!result || typeof result !== 'object') return [];
+
+  if (Object.hasOwn(EU_WEB_AUDITS, slug)) {
+    const states = {
+      observed: 'Nalezen odpovídající text.',
+      'not-observed': 'Na procházených stránkách nenalezeno.',
+      'not-measured': 'Kontrolu se nepodařilo provést.',
+      'manual-review': 'Vyžaduje ruční ověření.',
+    };
+    if (slug === 'eu-geo-blocking') {
+      states.observed = 'Zjištěn rozdíl mezi měřicími body.';
+      states['not-observed'] = 'Bez zjištěného rozdílu mezi měřicími body.';
+    }
+    return EU_WEB_AUDITS[slug].rules.map((rule) => {
+      const check = result.checks?.find(({ id }) => id === rule.id);
+      const state = check?.state || 'not-measured';
+      const evidence = check?.evidence || [];
+      const findings = check?.findings || [];
+      const citedEvidence = findings.length ? findings.map(({ text, url, replacement }) =>
+        `${text} (${url})${replacement ? ` Návrh úpravy: „${replacement}“.` : ''}`) : evidence;
+      return {
+        key: rule.id, label: rule.title, ok: null, state, evidence, findings,
+        legalBasis: rule.legalBasis, source: rule.source, limits: rule.limits,
+        rationale: [result.preparation ? 'Kontrola připravenosti.' : '', states[state], ...citedEvidence, rule.legalBasis, rule.limits].filter(Boolean).join(' '),
+      };
+    });
+  }
 
   switch (slug) {
     case 'analyze-nis2': {
