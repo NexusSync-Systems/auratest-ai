@@ -2,7 +2,7 @@
 # binárky prohlížečů pro svou verzi. Při nesouladu (image 1.44 vs balíček 1.60)
 # končí běh chybou "Executable doesn't exist".
 # SQLite 6 uses a native binary that needs the newer glibc shipped with Noble.
-FROM mcr.microsoft.com/playwright:v1.64.1-noble AS builder
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS builder
 
 WORKDIR /app
 
@@ -52,7 +52,7 @@ RUN cd frontend && npm run build
 # Runtime: bez devDependencies (jest, eslint, vitest, supertest, concurrently)
 # a bez zdrojů frontendu.
 # ─────────────────────────────────────────────────────────────────────────────
-FROM mcr.microsoft.com/playwright:v1.64.1-noble
+FROM mcr.microsoft.com/playwright:v1.66.0-noble
 
 WORKDIR /app
 
