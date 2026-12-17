@@ -42,9 +42,12 @@ const MESSAGES = {
     'Nepodařilo se spojit s ověřovací službou. Buď je výpadek sítě, nebo ' +
     'server blokuje spojení na Google API (Content-Security-Policy). ' +
     'Opakovaný pokus nepomůže — dejte prosím vědět správci.',
+  'auth/popup-blocked': 'Prohlížeč zablokoval přihlašovací okno. Povolte vyskakovací okna pro tuto stránku a zkuste to znovu.',
+  'auth/popup-closed-by-user': 'Přihlašovací okno se zavřelo. Přihlášení můžete spustit znovu.',
+  'auth/account-exists-with-different-credential':
+    'Pro tuto adresu už existuje účet. Přihlaste se původním způsobem.',
   'auth/operation-not-allowed':
-    'Přihlašování e-mailem není u tohoto projektu povolené. Jde o nastavení ' +
-    'na straně provozovatele, ne o chybu vašich údajů.',
+    'Tento způsob přihlášení není povolený. Obraťte se na správce.',
   'auth/invalid-api-key':
     'Aplikace má neplatný klíč k ověřovací službě. Chyba nasazení — ' +
     'přihlášení nebude fungovat nikomu.',

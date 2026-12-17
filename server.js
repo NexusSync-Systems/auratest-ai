@@ -13,7 +13,7 @@ import { auth } from './db.js';
 import { assertPublicHttpUrl, resolvePublicHttpTarget } from './ssrf-guard.js';
 import { MAX_AGENT_STEPS, omezKroky, vynutHeadless } from './agent-limits.js';
 import { fetchPripnute } from './safe-fetch.js';
-import { isEmailAllowed, accessConfig } from './access-control.js';
+import { isTokenEmailAllowed, accessConfig } from './access-control.js';
 import { verifySlackRequest, parseSlackPayload } from './slack-verify.js';
 import { sendSlackNotification } from './slack-notifier.js';
 import * as db from './db.js';
@@ -901,6 +901,11 @@ app.get('/api/version', (req, res) => {
  */
 app.get('/api/ops/browser-slots', authenticateToken, (req, res) => {
   res.json(browserSlots.stav());
+});
+
+app.get('/api/auth/access', authenticateToken, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ allowed: true });
 });
 
 app.get('/api/sessions', authenticateToken, async (req, res) => {
@@ -2926,7 +2931,7 @@ server.on('upgrade', async (request, socket, head) => {
       // účet mimo seznam sice nedostal žádná data (broadcast filtruje podle
       // userId), ale spojení navázal a držel — tedy neomezený zdroj spojení
       // pro kohokoli, kdo si u Firebase založí účet.
-      const access = isEmailAllowed(decoded.email);
+      const access = isTokenEmailAllowed(decoded);
       if (!access.allowed) return reject(403, 'Forbidden');
       userId = decoded.uid;
     } catch {

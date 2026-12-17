@@ -24,6 +24,7 @@ COPY . .
 # Nejde o tajemství — web config Firebase je veřejný z principu a chrání ho
 # Firestore rules, ne utajení. Jde o to, aby bylo z konfigurace vidět, k jakému
 # projektu se instalace váže.
+ARG VITE_GOOGLE_SIGN_IN
 ARG VITE_FIREBASE_PROJECT_ID
 ARG VITE_FIREBASE_API_KEY
 ARG VITE_FIREBASE_AUTH_DOMAIN

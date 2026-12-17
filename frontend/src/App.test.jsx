@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 /**
  * Smoke testy hlavní komponenty.
@@ -18,7 +18,11 @@ vi.mock('./lib/firebase.js', () => ({
   firebaseDb: {},
 }));
 
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
+
 vi.mock('firebase/auth', () => ({
+  GoogleAuthProvider: class {},
+  signInWithPopup: vi.fn(),
   onAuthStateChanged: (_auth, cb) => {
     authCallback = cb;
     // Simulace odhlášeného uživatele.
@@ -42,6 +46,8 @@ const App = (await import('./App.jsx')).default;
 
 beforeEach(() => {
   authCallback = null;
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
 
   // Na `/` je od zavedení veřejné části úvodní stránka, ne aplikace.
   window.history.replaceState({}, '', '/prihlaseni');
@@ -76,6 +82,30 @@ describe('App', () => {
     expect(await screen.findByLabelText(/heslo/i)).toBeInTheDocument();
   });
 
+  it('při registraci zablokuje neshodná hesla a po opravě pokračuje', async () => {
+    createUserWithEmailAndPassword.mockReturnValueOnce(new Promise(() => {}));
+    render(<App />);
+
+    expect(screen.queryByLabelText('Potvrdit heslo')).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Zaregistrujte se' }));
+    fireEvent.change(screen.getByLabelText('E-mailová adresa'), { target: { value: 'pilot@example.com' } });
+    fireEvent.change(screen.getByLabelText('Heslo', { exact: true }), { target: { value: 'pilot-secret' } });
+    const confirmation = screen.getByLabelText('Potvrdit heslo');
+    fireEvent.change(confirmation, { target: { value: 'pilot-typo' } });
+
+    const submit = screen.getByRole('button', { name: 'Zaregistrovat se' });
+    fireEvent.click(submit);
+    expect(screen.getByText('Hesla se neshodují.')).toBeInTheDocument();
+    expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
+
+    fireEvent.change(confirmation, { target: { value: 'pilot-secret' } });
+    fireEvent.click(submit);
+    expect(screen.queryByText('Hesla se neshodují.')).not.toBeInTheDocument();
+    expect(createUserWithEmailAndPassword).toHaveBeenCalledWith(
+      expect.any(Object), 'pilot@example.com', 'pilot-secret',
+    );
+  });
+
   it('má na stránce právě jeden viditelný <h1>', async () => {
     const { container } = render(<App />);
 
@@ -86,6 +116,34 @@ describe('App', () => {
     const headings = [...container.querySelectorAll('h1')];
     const onScreen = headings.filter((h) => !h.closest('.print-only'));
     expect(onScreen).toHaveLength(1);
+  });
+
+  it('přihlásí přes Google i s prázdnými poli e-mailu a hesla', async () => {
+    vi.stubEnv('VITE_GOOGLE_SIGN_IN', 'true');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Pokračovat přes Google' }));
+    expect(signInWithPopup).toHaveBeenCalledOnce();
+    expect(signInWithEmailAndPassword).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pokračovat přes Google' })).toBeEnabled());
+  });
+
+  it('zobrazí chybu, když prohlížeč zablokuje Google okno', async () => {
+    vi.stubEnv('VITE_GOOGLE_SIGN_IN', 'true');
+    vi.mocked(signInWithPopup).mockRejectedValueOnce({ code: 'auth/popup-blocked' });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Pokračovat přes Google' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('zablokoval přihlašovací okno');
+  });
+
+  it('přihlásí e-mailem i se zapnutým Google přihlašováním', async () => {
+    vi.stubEnv('VITE_GOOGLE_SIGN_IN', 'true');
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText('E-mailová adresa'), { target: { value: 'tester@example.com' } });
+    fireEvent.change(screen.getByLabelText('Heslo'), { target: { value: 'test-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Přihlásit se' }));
+    expect(signInWithEmailAndPassword).toHaveBeenCalledWith(expect.anything(), 'tester@example.com', 'test-password');
+    expect(signInWithPopup).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Přihlásit se' })).toBeEnabled());
   });
 
   it('registruje posluchač změny přihlášení', () => {

@@ -24,8 +24,8 @@ import {
   Wrench,
   History as HistoryIcon,
 } from 'lucide-react';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, getDoc, collection, addDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
 import { firebaseAuth, firebaseDb } from './lib/firebase.js';
 import { formatRedactedText, getDomain } from './lib/format.jsx';
 import { complianceColor, complianceLabel, obligationColor, obligationLabel, pqcColor, pqcLabel, ekoTridaLabel, ekoTridaColor, ekoHodnoty, ekoPuvod, popisUmisteni, headerStateLabel } from './lib/compliance.js';
@@ -81,8 +81,14 @@ export default function App() {
   const [selectedTestType, setSelectedTestType] = useState('agent');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [authPasswordConfirmation, setAuthPasswordConfirmation] = useState('');
+  const [authPasswordMismatch, setAuthPasswordMismatch] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authGate, setAuthGate] = useState(null);
+  const [authAttempt, setAuthAttempt] = useState(0);
+  const [authPending, setAuthPending] = useState(false);
 
   // Profile State
   const [profileName, setProfileName] = useState('');
@@ -789,20 +795,70 @@ export default function App() {
 
   const handleAuth = async (e) => {
     e.preventDefault();
-    setAuthError('');
-    try {
-      if (authMode === 'login') {
-        await signInWithEmailAndPassword(firebaseAuth, authEmail, authPassword);
+    if (authMode === 'register' && authPassword !== authPasswordConfirmation) {
+      setAuthError('');
+      setAuthPasswordMismatch(true);
+      return;
+    }
+    await runAuth(async () => {
+      firebaseAuth.languageCode = 'cs';
+      const actionSettings = { url: new URL('/prihlaseni', window.location.origin).href };
+      if (authMode === 'reset') {
+        try {
+          await sendPasswordResetEmail(firebaseAuth, authEmail.trim(), actionSettings);
+        } catch (error) {
+          if (error.code !== 'auth/user-not-found') throw error;
+        }
+        setAuthNotice('Pokud k adrese existuje účet, přijde odkaz pro obnovu hesla.');
+      } else if (authMode === 'login') {
+        await signInWithEmailAndPassword(firebaseAuth, authEmail.trim(), authPassword);
       } else {
-        await createUserWithEmailAndPassword(firebaseAuth, authEmail, authPassword);
+        const { user: created } = await createUserWithEmailAndPassword(firebaseAuth, authEmail.trim(), authPassword);
+        const response = await authFetch('/api/auth/access');
+        const access = await response.json();
+        if (response.ok || access.code === 'EMAIL_VERIFICATION_REQUIRED') {
+          await sendEmailVerification(created, actionSettings);
+          setAuthNotice('Ověřovací e-mail byl odeslán.');
+        }
       }
+    });
+  };
+
+  function retryPilotAccess() {
+    return runAuth(async () => {
+      const current = firebaseAuth.currentUser;
+      if (!current) return;
+      await current.reload();
+      await current.getIdToken(true);
+      setAuthAttempt((attempt) => attempt + 1);
+    });
+  }
+
+  function resendPilotVerification() {
+    return runAuth(async () => {
+      const current = firebaseAuth.currentUser;
+      if (!current) return;
+      firebaseAuth.languageCode = 'cs';
+      await sendEmailVerification(current, { url: new URL('/prihlaseni', window.location.origin).href });
+      setAuthNotice('Ověřovací e-mail byl odeslán.');
+    });
+  }
+
+  const handleGoogleAuth = () => runAuth(() =>
+    signInWithPopup(firebaseAuth, new GoogleAuthProvider())
+  );
+
+  const runAuth = async (authenticate) => {
+    if (authPending) return;
+    setAuthError('');
+    setAuthNotice('');
+    setAuthPending(true);
+    try {
+      await authenticate();
     } catch (err) {
-      console.error(err);
-      // Překlad je v `lib/auth-errors.js`: neošetřené kódy sem dřív padaly
-      // jako `Firebase: Error (auth/network-request-failed)`, což uživateli
-      // neřekne nic a vývojáře pošle hledat výpadek sítě místo chyby
-      // v Content-Security-Policy.
       setAuthError(authErrorMessage(err));
+    } finally {
+      setAuthPending(false);
     }
   };
 
@@ -826,8 +882,36 @@ export default function App() {
   }, [user, sessions]);
 
   useEffect(() => {
+    let active = true;
+    let generation = 0;
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (currentUser) => {
+      const attempt = ++generation;
+      const isCurrent = () => active && attempt === generation;
       if (currentUser) {
+        try {
+          const token = await currentUser.getIdToken();
+          const response = await fetch('/api/auth/access', { headers: { Authorization: `Bearer ${token}` } });
+          if (!isCurrent()) return;
+          if (!response.ok) {
+            const access = await response.json();
+            if (!isCurrent()) return;
+            setUser(null);
+            setAuthGate({
+              code: access.code,
+              message: access.code === 'EMAIL_VERIFICATION_REQUIRED'
+                ? 'Otevři ověřovací e-mail a pak potvrď, že je adresa ověřená.'
+                : access.error || 'Přístup se nepodařilo ověřit.',
+            });
+            return;
+          }
+        } catch {
+          if (isCurrent()) {
+            setUser(null);
+            setAuthGate({ message: 'Přístup se nepodařilo ověřit. Zkus to znovu.' });
+          }
+          return;
+        }
+        setAuthGate(null);
         setUser(currentUser);
         setAuthState(true);
 
@@ -857,6 +941,7 @@ export default function App() {
         // Token jde v query — WebSocket API v prohlížeči neumí vlastní hlavičky.
         const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
         const wsToken = await currentUser.getIdToken();
+        if (!isCurrent()) return;
         const wsUrl = `${protocol}://${window.location.host}/ws?sessionId=global_auraguard&token=${encodeURIComponent(wsToken)}`;
         const ws = new WebSocket(wsUrl);
 
@@ -884,6 +969,7 @@ export default function App() {
 
         wsRef.current = ws;
       } else {
+        setAuthGate(null);
         setUser(null);
         setAuthState(false);
         setSessions([]);
@@ -897,13 +983,14 @@ export default function App() {
     // Bez cleanupu zůstávalo spojení otevřené i po unmountu; v React.StrictMode
     // se efekt v dev módu spustí dvakrát → dvě spojení a duplicitní eventy.
     return () => {
+      active = false;
       unsubscribe();
       wsRef.current?.close();
       wsRef.current = null;
       sessionWsRef.current?.close();
       sessionWsRef.current = null;
     };
-  }, []);
+  }, [authAttempt]);
 
   // Fetch full details when selecting a session
   //
@@ -1262,12 +1349,13 @@ export default function App() {
             nadpis. Jako h2 by stránka neměla žádný h1 a porušovala
             `page-has-heading-one` — pravidlo, které sama vytýká cizím webům. */}
         <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: 0, fontSize: '1.5rem', color: 'white', fontWeight: 'bold' }}>
-          <Layers color="var(--accent)" size={24} /> Přihlášení
+          <Layers color="var(--accent)" size={24} /> {authMode === 'reset' ? 'Obnova hesla' : 'Přihlášení'}
         </h1>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-          {authMode === 'login' ? 'Tato sekce vyžaduje přihlášení.' : 'Zaregistrujte si nový účet.'}
+          {authMode === 'login' ? 'Přihlas se adresou, na kterou máš pozvánku.' : authMode === 'reset' ? 'Zadej e-mail ke svému účtu.' : 'K registraci použij adresu z pozvánky.'}
         </p>
 
+        {authNotice && <p role="status">{authNotice}</p>}
         {authError && (
           <div role="alert" style={{ background: 'rgba(239,68,68,0.15)', color: '#ef4444', padding: '10px', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', border: '1px solid rgba(239,68,68,0.2)' }}>
             {authError}
@@ -1287,28 +1375,60 @@ export default function App() {
           />
         </div>
 
+        {authMode !== 'reset' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <label htmlFor="auth-password" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Heslo</label>
           <input 
             id="auth-password"
             type="password" 
             value={authPassword} 
-            onChange={(e) => setAuthPassword(e.target.value)} 
+            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+            onChange={(e) => { setAuthPassword(e.target.value); setAuthPasswordMismatch(false); }}
             placeholder="••••••••" 
             required 
             style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-sm)', color: 'white', fontSize: '0.9rem' }}
           />
         </div>
+        )}
 
-        <button type="submit" className="btn btn-primary" style={{ padding: '10px', fontWeight: 'bold', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          {authMode === 'login' ? 'Přihlásit se' : 'Zaregistrovat se'}
+        {authMode === 'register' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <label htmlFor="auth-password-confirmation" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Potvrdit heslo</label>
+            <input
+              id="auth-password-confirmation"
+              type="password"
+              autoComplete="new-password"
+              value={authPasswordConfirmation}
+              onChange={(e) => { setAuthPasswordConfirmation(e.target.value); setAuthPasswordMismatch(false); }}
+              aria-invalid={authPasswordMismatch || undefined}
+              aria-describedby={authPasswordMismatch ? 'auth-password-mismatch' : undefined}
+              required
+              style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-sm)', color: 'white', fontSize: '0.9rem' }}
+            />
+            {authPasswordMismatch && <span id="auth-password-mismatch" role="alert">Hesla se neshodují.</span>}
+          </div>
+        )}
+
+        <button type="submit" disabled={authPending} className="btn btn-primary" style={{ padding: '10px', fontWeight: 'bold', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          {authMode === 'login' ? 'Přihlásit se' : authMode === 'reset' ? 'Odeslat odkaz' : 'Zaregistrovat se'}
         </button>
 
+        {authMode !== 'reset' && import.meta.env.VITE_GOOGLE_SIGN_IN === 'true' && (
+          <button type="button" disabled={authPending} className="btn btn-secondary" onClick={handleGoogleAuth}>
+            Pokračovat přes Google
+          </button>
+        )}
+
+        {authMode === 'login' && (
+          <button type="button" className="link-button" onClick={() => { setAuthMode('reset'); setAuthError(''); setAuthNotice(''); }}>
+            Zapomenuté heslo
+          </button>
+        )}
         <div style={{ textAlign: 'center', fontSize: '0.8rem', marginTop: '8px' }}>
           {authMode === 'login' ? (
             <span>Nemáte účet? <button type="button" className="link-button" onClick={() => { setAuthMode('register'); setAuthError(''); }}>Zaregistrujte se</button></span>
           ) : (
-            <span>Již máte účet? <button type="button" className="link-button" onClick={() => { setAuthMode('login'); setAuthError(''); }}>Přihlaste se</button></span>
+            <span>Již máte účet? <button type="button" className="link-button" onClick={() => { setAuthMode('login'); setAuthError(''); setAuthPasswordConfirmation(''); setAuthPasswordMismatch(false); }}>Přihlaste se</button></span>
           )}
         </div>
       </form>
@@ -1385,6 +1505,27 @@ export default function App() {
   // Bez toho problikla skořápka aplikace bez menu a s prázdnými kartami —
   // vypadalo to jako rozbitá stránka, přestože se jen obnovovala relace.
   // Veřejné obrazovky se na nic nečeká, ty přihlášení nepotřebují.
+  if (authGate) {
+    const verification = authGate.code === 'EMAIL_VERIFICATION_REQUIRED';
+    return (
+      <main className="login-container">
+        <section className="card">
+          <h1>{verification ? 'Ověř e-mail' : 'Přístup k pilotu'}</h1>
+          <p>{authGate.message}</p>
+          {authNotice && <p role="status">{authNotice}</p>}
+          {authError && <p role="alert">{authError}</p>}
+          <button type="button" className="btn" disabled={authPending} onClick={retryPilotAccess}>
+            {verification ? 'E-mail je ověřený' : 'Znovu ověřit přístup'}
+          </button>
+          {verification && (
+            <button type="button" className="btn" disabled={authPending} onClick={resendPilotVerification}>Poslat ověření znovu</button>
+          )}
+          <button type="button" className="btn" onClick={() => signOut(firebaseAuth)}>Použít jiný účet</button>
+        </section>
+      </main>
+    );
+  }
+
   if (authState === null && isProtectedTab(activeTab)) {
     return <div className="public-page">Ověřuji přihlášení…</div>;
   }

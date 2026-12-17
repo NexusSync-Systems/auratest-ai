@@ -60,11 +60,9 @@ describe('CSP v Caddyfile', () => {
     expect(connect.split(/\s+/).every((v) => v === "'self'" || v.startsWith('https://'))).toBe(true);
   });
 
-  test('skripty smí jen z vlastního původu', () => {
-    // Tohle je ta direktiva, na které CSP stojí. Uvolnit ji kvůli písmům
-    // nebo analytice by z hlavičky udělala dekoraci.
-    const script = directive('script-src');
-    expect(script).toBe("'self'");
+  test('povoluje jen vlastní skripty a knihovnu pro Google přihlášení', () => {
+    expect(directive('script-src')).toBe("'self' https://apis.google.com");
+    expect(directive('frame-src')).toBe('https://{$FIREBASE_AUTH_DOMAIN:auratest-ai-86058.firebaseapp.com}');
   });
 
   test('vkládání do rámu zůstává zakázané', () => {

@@ -5,6 +5,7 @@ services:
       # Konfigurace Firebase se zapéká do frontendu při buildu, ne za běhu.
       # Prázdná hodnota = použije se fallback z frontend/src/lib/firebase.js.
       args:
+        VITE_GOOGLE_SIGN_IN: ${VITE_GOOGLE_SIGN_IN:-false}
         VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
         VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
         VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
