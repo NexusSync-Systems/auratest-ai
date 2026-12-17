@@ -4,7 +4,7 @@ const mockPage = {
   addInitScript: jest.fn().mockResolvedValue(null),
   goto: jest.fn(),
   url: jest.fn().mockReturnValue('https://example.com/test-page'),
-  title: jest.fn().mockResolvedValue('AuraGuard Test Page'),
+  title: jest.fn().mockResolvedValue('NexusSync Web Assurance Test Page'),
   screenshot: jest.fn().mockResolvedValue(Buffer.from([])),
   on: jest.fn(),
   evaluate: jest.fn().mockResolvedValue([]),
@@ -39,7 +39,7 @@ const originalFetch = global.fetch;
 const originalExistsSync = fs.existsSync;
 const originalWriteFileSync = fs.writeFileSync;
 
-describe('AuraGuard Page Monitoring Unit Tests', () => {
+describe('NexusSync Web Assurance Page Monitoring Unit Tests', () => {
   let listeners = {};
 
   beforeEach(() => {

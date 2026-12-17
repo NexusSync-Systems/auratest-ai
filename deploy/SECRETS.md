@@ -1,6 +1,6 @@
 # Tajemství a konfigurace
 
-Přehled toho, co se kde nastavuje, aby AuraGuard běžel. Rozdělené podle
+Přehled toho, co se kde nastavuje, aby NexusSync Web Assurance běžel. Rozdělené podle
 místa, kam hodnota patří — protože to jsou tři různá místa s různým
 režimem ochrany a plete se to.
 

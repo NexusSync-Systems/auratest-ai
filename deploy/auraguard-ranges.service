@@ -1,5 +1,5 @@
 [Unit]
-Description=AuraGuard — obnova snímku IP rozsahů poskytovatelů cloudu
+Description=NexusSync Web Assurance — obnova snímku IP rozsahů poskytovatelů cloudu
 Documentation=file:///home/nexus/auratest-ai/scripts/update-cloud-ranges.mjs
 # Skript stahuje data od AWS, GCP a Azure.
 After=network-online.target docker.service

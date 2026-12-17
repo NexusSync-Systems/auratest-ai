@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Nasazení AuraGuard na server. Idempotentní — dá se pouštět opakovaně.
+# Nasazení NexusSync Web Assurance na server. Idempotentní — dá se pouštět opakovaně.
 #
 #   ssh ubuntu@<ip>
 #   cd ~/auratest-ai && bash deploy/deploy.sh

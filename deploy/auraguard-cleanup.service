@@ -1,5 +1,5 @@
 [Unit]
-Description=AuraGuard — úklid artefaktů (screenshoty, videa, skripty)
+Description=NexusSync Web Assurance — úklid artefaktů (screenshoty, videa, skripty)
 Documentation=file:///home/nexus/auratest-ai/deploy/cleanup-artifacts.sh
 # Nemá smysl uklízet, když aplikace neběží a nic nepřibývá.
 #

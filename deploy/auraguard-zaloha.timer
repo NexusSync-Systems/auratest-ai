@@ -1,5 +1,5 @@
 [Unit]
-Description=AuraGuard — denní záloha řetězu důkazů
+Description=NexusSync Web Assurance — denní záloha řetězu důkazů
 
 [Timer]
 OnCalendar=daily

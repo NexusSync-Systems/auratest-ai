@@ -216,7 +216,7 @@ export default function PrintReport({
   return (
     <div className="print-only">
       <div className="print-header">
-        <h1>AuraGuard</h1>
+        <h1>NexusSync Web Assurance</h1>
         <h2>Executive QA & Compliance Report</h2>
         <p>Vygenerováno: {new Date().toLocaleString('cs-CZ')}</p>
       </div>

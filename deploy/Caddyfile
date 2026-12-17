@@ -1,4 +1,4 @@
-# Reverzní proxy pro AuraGuard.
+# Reverzní proxy pro NexusSync Web Assurance.
 #
 # Caddy vyřídí certifikát od Let's Encrypt sám. Podmínka: doména musí mít
 # A záznam na veřejnou IP instance UŽ PŘED prvním startem, jinak ACME výzva

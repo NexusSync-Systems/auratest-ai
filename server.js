@@ -709,7 +709,7 @@ async function zapisMezeruVMereni(monitor, mezera) {
   // Otisk a stav zápisu doplní `recordInLedger` až po prvním uložení.
   await db.saveSession(sessionData.id, sessionData);
   console.warn(
-    `[AuraGuard] Mezera v měření monitoru ${monitor.id}: běh ${mezera.sessionId} `
+    `[NexusSync Web Assurance] Mezera v měření monitoru ${monitor.id}: běh ${mezera.sessionId} `
     + `rezervovaný v ${od} nikdy nezačal měřit. Zapsáno do spisu.`
   );
 }
@@ -1237,7 +1237,7 @@ app.post('/api/run-test', authenticateToken, heavyLimiter, urlGuard(), async (re
                 ]
               }
             ];
-            await sendSlackNotification(channel, 'AuraGuard AI: Nalezena funkční chyba na webu', `URL: *${url}*\nTestováno: _${sessionData.goal}_\nBugs: ${result.bugs.length}`, true, blocks, 'ai');
+            await sendSlackNotification(channel, 'NexusSync Web Assurance: Nalezena funkční chyba na webu', `URL: *${url}*\nTestováno: _${sessionData.goal}_\nBugs: ${result.bugs.length}`, true, blocks, 'ai');
           }
         }
       } catch (err) {
@@ -1460,10 +1460,10 @@ async function provedBehMonitoru({ monitor, sessionId, sessionData, llmConfig },
       () => updateMonitorIfExists(monitor.id, stavMonitoru(result))
     );
     if (zapsano === null) {
-      console.warn(`[AuraGuard] Monitor ${monitor.id} nebyl aktualizován (smazán nebo chyba zápisu); výsledek běhu je uložený u session ${sessionId}.`);
+      console.warn(`[NexusSync Web Assurance] Monitor ${monitor.id} nebyl aktualizován (smazán nebo chyba zápisu); výsledek běhu je uložený u session ${sessionId}.`);
     }
   } catch (err) {
-    console.error(`[AuraGuard] Monitor ${monitor.name} selhal:`, err.message);
+    console.error(`[NexusSync Web Assurance] Monitor ${monitor.name} selhal:`, err.message);
     sessionData.status = 'failed';
     // Do `bugs` NE — chyba plánovače není nález na sledovaném webu.
     sessionData.runErrors = [
@@ -1580,7 +1580,7 @@ async function schedulerTick() {
       if (rozhodnuti.akce === 'vypnout') {
         // Vypnout, ne přeskočit: mlčící monitor bez vysvětlení je tichý
         // režim, kterému se vyhýbáme. `lastError` je vidět v UI.
-        console.warn(`[AuraGuard] Monitor ${monitor.id} deaktivován — ${rozhodnuti.duvod}`);
+        console.warn(`[NexusSync Web Assurance] Monitor ${monitor.id} deaktivován — ${rozhodnuti.duvod}`);
         await db.updateMonitorIfExists(monitor.id, {
           active: false,
           lastError: rozhodnuti.duvod,
@@ -1603,7 +1603,7 @@ async function schedulerTick() {
           await assertPublicHttpUrl(monitor.url);
         } catch (err) {
           console.warn(
-            `[AuraGuard] Monitor ${monitor.id} deaktivován — nepřijatelný cíl: ${err.message}`
+            `[NexusSync Web Assurance] Monitor ${monitor.id} deaktivován — nepřijatelný cíl: ${err.message}`
           );
           // `IfExists`: snímek z `getAllActiveMonitors` může obsahovat
           // monitor, který uživatel právě smazal. Výjimka odtud padala do
@@ -1653,13 +1653,13 @@ async function schedulerTick() {
             zamekSession: sessionId,
           });
         } catch (err) {
-          console.error(`[AuraGuard] Rezervace slotu monitoru ${monitor.id} selhala:`, err.message);
+          console.error(`[NexusSync Web Assurance] Rezervace slotu monitoru ${monitor.id} selhala:`, err.message);
           continue;
         }
 
         if (rezervace.stav !== STAV_SLOTU.REZERVOVANO) {
           console.warn(
-            `[AuraGuard] Monitor ${monitor.id} se nespustí (${rezervace.stav}): ${rezervace.duvod}`
+            `[NexusSync Web Assurance] Monitor ${monitor.id} se nespustí (${rezervace.stav}): ${rezervace.duvod}`
           );
           continue;
         }
@@ -1681,7 +1681,7 @@ async function schedulerTick() {
             await zapisMezeruVMereni(monitor, rezervace.mezera);
           } catch (err) {
             console.error(
-              `[AuraGuard] Zápis mezery v měření monitoru ${monitor.id} selhal:`, err.message
+              `[NexusSync Web Assurance] Zápis mezery v měření monitoru ${monitor.id} selhal:`, err.message
             );
           }
         }
@@ -1693,7 +1693,7 @@ async function schedulerTick() {
         // ale mezi tím byl `await db.saveSession(...)` mimo try/finally —
         // selhání zápisu (kvóta, síť) slot NIKDY neuvolnilo a po několika
         // takových chybách se plánovač i audity zablokovaly natrvalo.
-        console.log(`[AuraGuard] Spouštím monitor: ${monitor.name} (${monitor.url}) -> ${sessionId}`);
+        console.log(`[NexusSync Web Assurance] Spouštím monitor: ${monitor.name} (${monitor.url}) -> ${sessionId}`);
 
         const sessionData = {
           id: sessionId,
@@ -1712,13 +1712,13 @@ async function schedulerTick() {
         try {
           await db.saveSession(sessionId, sessionData);
         } catch (err) {
-          console.error(`[AuraGuard] Nepodařilo se založit session monitoru ${monitor.name}:`, err.message);
+          console.error(`[NexusSync Web Assurance] Nepodařilo se založit session monitoru ${monitor.name}:`, err.message);
           continue;
         }
 
 
         if (!browserSlots.tryAcquire()) {
-          console.warn(`[AuraGuard] Monitor ${monitor.name} odložen: vyčerpán limit souběžných prohlížečů.`);
+          console.warn(`[NexusSync Web Assurance] Monitor ${monitor.name} odložen: vyčerpán limit souběžných prohlížečů.`);
           // Session je v databázi už jako `running` a další tik založí
           // NOVOU — tuhle proto musíme dopsat hned, jinak by tvrdila
           // „běží" navždycky a nikdo by ji neuklidil.
@@ -1758,13 +1758,13 @@ async function schedulerTick() {
             });
             if (vraceni.stav !== STAV_SLOTU.REZERVOVANO) {
               console.warn(
-                `[AuraGuard] Rezervaci monitoru ${monitor.id} se nepodařilo vrátit ` +
+                `[NexusSync Web Assurance] Rezervaci monitoru ${monitor.id} se nepodařilo vrátit ` +
                 `(${vraceni.stav}): ${vraceni.duvod}. Monitor počká celý interval.`
               );
             }
           } catch (err) {
             console.error(
-              `[AuraGuard] Vrácení rezervace monitoru ${monitor.id} selhalo: ${err.message}. ` +
+              `[NexusSync Web Assurance] Vrácení rezervace monitoru ${monitor.id} selhalo: ${err.message}. ` +
               'Monitor počká celý interval.'
             );
           }
@@ -1802,7 +1802,7 @@ async function schedulerTick() {
           .catch((err) => {
             // Poslední záchytná síť. Plánovač na pozadí nesmí mít právo
             // ukončit server, ať se stane cokoli.
-            console.error(`[AuraGuard] Neočekávaná chyba v běhu monitoru ${monitor.id}:`, err);
+            console.error(`[NexusSync Web Assurance] Neočekávaná chyba v běhu monitoru ${monitor.id}:`, err);
           });
       }
     }
@@ -1842,12 +1842,12 @@ async function anchorTick() {
 
     // Do logu vždy. I když odeslání selže, zůstane otisk aspoň v logu
     // kontejneru, který se archivuje jinam než záznam sám.
-    console.log(`[AuraGuard] Ukotvení otisku: ${anchor.headHash} (${anchor.anchoredAt})`);
+    console.log(`[NexusSync Web Assurance] Ukotvení otisku: ${anchor.headHash} (${anchor.anchoredAt})`);
 
     const channel = process.env.ANCHOR_SLACK_CHANNEL || process.env.SLACK_CHANNEL;
     if (!channel) {
       console.warn(
-        '[AuraGuard] Kotva nikam neodešla (ANCHOR_SLACK_CHANNEL ani ' +
+        '[NexusSync Web Assurance] Kotva nikam neodešla (ANCHOR_SLACK_CHANNEL ani ' +
           'SLACK_CHANNEL nejsou nastavené). Uchovejte otisk z logu ručně ' +
           'a potvrďte to skriptem anchor-ledger.mjs --saved, jinak ukotvení ' +
           'nemá důkazní hodnotu.'
@@ -1876,7 +1876,7 @@ async function anchorTick() {
 
     if (!sent) {
       console.warn(
-        '[AuraGuard] Kotvu se nepodařilo odeslat. Kopie uvnitř systému ' +
+        '[NexusSync Web Assurance] Kotvu se nepodařilo odeslat. Kopie uvnitř systému ' +
           'sama o sobě nic nedokazuje — zkontrolujte nastavení Slacku.'
       );
     }
@@ -2154,7 +2154,7 @@ app.delete('/api/monitors/:id', authenticateToken, async (req, res) => {
   }
 });
 
-// REST Endpoints for AuraGuard Live Telemetry
+// REST Endpoints for NexusSync Web Assurance Live Telemetry
 app.get('/api/auraguard/events', authenticateToken, async (req, res) => {
   try {
     const list = await db.getAuraGuardEvents(req.user.userId);
@@ -2460,7 +2460,7 @@ app.post('/api/auraguard/monitor-page', authenticateToken, urlGuard((req) => req
         { type: 'context', elements: [{ type: 'mrkdwn', text: `Odezva: ${result.durationMs ?? '?'}ms` }] },
         { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Zkontrolovat znovu', emoji: true }, style: 'primary', value: target.url, action_id: 'run_audit_again' }] }
       ];
-      await sendSlackNotification(channel, 'AuraGuard: VÝPADEK WEBU', `Stránka *${target.url}* neodpovídá správně!`, true, blocks, 'uptime');
+      await sendSlackNotification(channel, 'NexusSync Web Assurance: VÝPADEK WEBU', `Stránka *${target.url}* neodpovídá správně!`, true, blocks, 'uptime');
     }
     
     res.json(result);
@@ -2482,7 +2482,7 @@ app.post('/api/auraguard/monitor-form', authenticateToken, urlGuard((req) => req
         { type: 'section', text: { type: 'mrkdwn', text: `*Detail chyby:*\n${result.error || 'Formulář nešel odeslat'}` } },
         { type: 'context', elements: [{ type: 'mrkdwn', text: `Odezva: ${result.durationMs ?? '?'}ms` }] }
       ];
-      await sendSlackNotification(channel, 'AuraGuard: CHYBA FORMULÁŘE', `Formulář na *${target.url}* selhal v odeslání.`, true, blocks, 'uptime');
+      await sendSlackNotification(channel, 'NexusSync Web Assurance: CHYBA FORMULÁŘE', `Formulář na *${target.url}* selhal v odeslání.`, true, blocks, 'uptime');
     }
     
     res.json(result);
@@ -2676,7 +2676,7 @@ app.get('/api/auraguard/sdk.js', (req, res) => {
   if (!reportBaseUrl) {
     return res.status(503)
       .type('text/plain')
-      .send('// AuraGuard SDK není nakonfigurováno: chybí PUBLIC_BASE_URL na serveru.');
+      .send('// NexusSync Web Assurance SDK není nakonfigurováno: chybí PUBLIC_BASE_URL na serveru.');
   }
 
   res.setHeader('Content-Type', 'application/javascript');
@@ -2692,7 +2692,7 @@ app.get('/api/auraguard/sdk.js', (req, res) => {
   const reportUrl = '${reportBaseUrl}/api/auraguard/report';
 
   if (!project) {
-    console.error('[AuraGuard] Chybí data-project atribut pro odesílání logů.');
+    console.error('[NexusSync Web Assurance] Chybí data-project atribut pro odesílání logů.');
     return;
   }
 
@@ -3041,7 +3041,7 @@ if (
 
 if (process.env.NODE_ENV !== 'test') {
   server.listen(PORT, () => {
-    console.log(`AuraTest AI server běží na http://localhost:${PORT}`);
+    console.log(`NexusSync Web Assurance server běží na http://localhost:${PORT}`);
     // Neomezený přístup se musí ozvat. Tichá otevřenost je horší než
     // hlučná — provozovatel jinak netuší, že si účet může založit kdokoli.
     accessWarnings().forEach((line) => console.warn(`  ${line}`));

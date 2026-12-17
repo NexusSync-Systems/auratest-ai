@@ -90,7 +90,7 @@ export default function App() {
   const [profileSlackWebhook, setProfileSlackWebhook] = useState('');
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // AuraGuard Projects State
+  // NexusSync Web Assurance Projects State
   const [projects, setProjects] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [projectName, setProjectName] = useState('');
@@ -160,9 +160,9 @@ export default function App() {
   
   // Active screenshot view tab
   const [inspectTab, setInspectTab] = useState('console'); // 'console', 'bugs'
-  const [monitorTab, setMonitorTab] = useState('summary'); // 'summary' (bugs), 'monitoring' (AuraGuard)
+  const [monitorTab, setMonitorTab] = useState('summary'); // 'summary' (bugs), 'monitoring' (NexusSync Web Assurance)
 
-  // AuraGuard Hub State
+  // NexusSync Web Assurance Hub State
   const [monitors, setMonitors] = useState([]);
   const [auraguardEvents, setAuraGuardEvents] = useState([]);
   const [activeAuraGuardProjectFilter, setActiveAuraGuardProjectFilter] = useState('all');
@@ -550,8 +550,8 @@ export default function App() {
     const nalezy = Array.isArray(zaznam?.bugs) ? zaznam.bugs.length : null;
     // Počet se uvádí jen tehdy, když ho záznam opravdu nese.
     const veta = nalezy === null
-      ? `AuraGuard: běh pro *${adresa}* — počet nálezů záznam neuvádí.`
-      : `AuraGuard dokončil běh pro *${adresa}*: ${nalezy} ${nalezy === 1 ? 'nález' : (nalezy < 5 ? 'nálezy' : 'nálezů')}.`;
+      ? `NexusSync Web Assurance: běh pro *${adresa}* — počet nálezů záznam neuvádí.`
+      : `NexusSync Web Assurance dokončil běh pro *${adresa}*: ${nalezy} ${nalezy === 1 ? 'nález' : (nalezy < 5 ? 'nálezy' : 'nálezů')}.`;
     try {
       const response = await authFetch('/api/notify/slack', {
         method: 'POST',
@@ -580,7 +580,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           webhookUrl: profileSlackWebhook,
-          text: `AuraGuard dokončil audit pro *${agentUrl}*.\nPodívejte se do aplikace pro detailní výsledky!`
+          text: `NexusSync Web Assurance dokončil audit pro *${agentUrl}*.\nPodívejte se do aplikace pro detailní výsledky!`
         })
       });
       const data = await response.json().catch(() => ({}));
@@ -1435,7 +1435,7 @@ export default function App() {
           <div className="logo-icon">
             <Layers size={18} color="white" />
           </div>
-          <span className="logo-text">AuraTest AI</span>
+          <span className="logo-text">NexusSync Web Assurance</span>
         </div>
 
         {/* Menu se odhlášenému nezobrazuje.
@@ -1482,7 +1482,7 @@ export default function App() {
             onClick={() => { setActiveTab('auraguard'); }}
           >
             <Activity size={16} />
-            <span>AuraGuard Hub</span>
+            <span>NexusSync Web Assurance Hub</span>
           </button>
           <button
             className={`nav-item ${activeTab === 'evidence' ? 'active' : ''}`}
@@ -1545,7 +1545,7 @@ export default function App() {
               {activeTab === 'history' && 'Historie testů'}
               {activeTab === 'compare' && 'Porovnávání stránek (Prod vs Preview)'}
               {activeTab === 'audit' && 'Audit překladů a lokalizace'}
-              {activeTab === 'auraguard' && 'AuraGuard Hub'}
+              {activeTab === 'auraguard' && 'NexusSync Web Assurance Hub'}
               {activeTab === 'evidence' && 'Doložitelnost auditů'}
               {activeTab === 'settings' && 'Globální nastavení'}
             </h1>
@@ -1653,7 +1653,7 @@ export default function App() {
 
         {/* Tab panels */}
         <div className="tab-content">
-          {/* AuraGuard Hub byl jako jediná záložka přístupný bez přihlášení —
+          {/* NexusSync Web Assurance Hub byl jako jediná záložka přístupný bez přihlášení —
               a zároveň je výchozí. Anonymní uživatel tak viděl UI, které pak
               střílelo /api/monitors a /api/projects bez tokenu a 401 mizely
               v prázdném catch bloku. */}
@@ -3068,7 +3068,7 @@ export default function App() {
             </>
           )}
 
-          {/* Tab 5: AuraGuard Hub */}
+          {/* Tab 5: NexusSync Web Assurance Hub */}
           {user && activeTab === 'auraguard' && (
             <div className="auraguard-hub-layout" style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '20px', alignItems: 'start' }}>
               
@@ -3361,7 +3361,7 @@ export default function App() {
                 {/* Generátor SDK kódu */}
                 <div className="card">
                   <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <CodeIcon size={16} color="var(--accent)" /> Integrace AuraGuard SDK
+                    <CodeIcon size={16} color="var(--accent)" /> Integrace NexusSync Web Assurance SDK
                   </h3>
                   <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
                     Chcete monitorovat výskyt chyb přímo z produkčních webů od reálných uživatelů? Zaklikněte konfiguraci níže a vložte kód do své HTML šablony.
@@ -3492,7 +3492,7 @@ export default function App() {
                 <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {filteredAuraGuardEvents.length === 0 ? (
                     <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '32px', fontSize: '0.85rem' }}>
-                      Žádné přicházející události. Zde se v reálném čase zobrazí chyby ze stránek s integrovaným AuraGuard SDK.
+                      Žádné přicházející události. Zde se v reálném čase zobrazí chyby ze stránek s integrovaným NexusSync Web Assurance SDK.
                     </div>
                   ) : (
                     filteredAuraGuardEvents.map((evt) => {

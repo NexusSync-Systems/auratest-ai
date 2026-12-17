@@ -52,6 +52,12 @@ const REGULATIONS = [
       'geolokace serverů, s výhradou u anycast CDN, kde geolokace nevypovídá ' +
       'o tom, kde data leží.',
   },
+  {
+    icon: Activity,
+    name: 'Odolnost webu při výpadcích (DORA)',
+    ref: 'nařízení EU 2022/2554',
+    what: 'Sleduje reakci webového rozhraní na zpomalení sítě a nedostupnost požadavků při simulovaném běhu.',
+  },
 ];
 
 const LIMITS = [
@@ -67,9 +73,9 @@ export default function LandingPage({ onLogin, onSample }) {
       <header className="public-hero">
         <div className="public-logo">
           <Shield size={28} />
-          <span>AuraGuard</span>
+          <span>NexusSync Web Assurance</span>
         </div>
-        <h1>Compliance audit webových aplikací podle předpisů EU</h1>
+        <h1>Automatizované testování webů a kontroly vybraných požadavků EU</h1>
         <p className="public-lead">
           Automatický sken, který měří to, co se změřit dá — a u zbytku to řekne
           nahlas místo aby si domýšlel závěr.
@@ -133,7 +139,7 @@ export default function LandingPage({ onLogin, onSample }) {
 
       <footer className="public-footer">
         <p>
-          AuraGuard — nástroj pro QA a compliance audit. Výstupy jsou podklad
+          NexusSync Web Assurance — nástroj pro QA a compliance audit. Výstupy jsou podklad
           pro posouzení, ne právní stanovisko.
         </p>
       </footer>

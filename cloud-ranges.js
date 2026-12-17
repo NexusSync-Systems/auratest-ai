@@ -476,19 +476,19 @@ export const SNIMEK_VAROVAT_PO_DNECH = 30;
 export function zkontrolujStariSnimku(log = console.warn, file = RANGES_FILE) {
   const dnu = stariSnimkuDnu(file);
   if (dnu === null) {
-    log('[AuraGuard] Snímek IP rozsahů neuvádí datum — z rozsahů se '
+    log('[NexusSync Web Assurance] Snímek IP rozsahů neuvádí datum — z rozsahů se '
       + 'nebude určovat země. Spusťte `npm run update:cloud-ranges`.');
     return 'bez-data';
   }
   if (dnu > SNIMEK_MAX_STARI_DNU) {
-    log(`[AuraGuard] Snímek IP rozsahů je ${dnu} dnů starý (práh `
+    log(`[NexusSync Web Assurance] Snímek IP rozsahů je ${dnu} dnů starý (práh `
       + `${SNIMEK_MAX_STARI_DNU}) — rezidence dat z rozsahů UŽ NEVYCHÁZÍ. `
       + 'Obnova zřejmě neběží: zkontrolujte `systemctl status '
       + 'auraguard-ranges.timer`.');
     return 'zastaraly';
   }
   if (dnu > SNIMEK_VAROVAT_PO_DNECH) {
-    log(`[AuraGuard] Snímek IP rozsahů je ${dnu} dnů starý. Týdenní `
+    log(`[NexusSync Web Assurance] Snímek IP rozsahů je ${dnu} dnů starý. Týdenní `
       + `obnova zřejmě neběží — po ${SNIMEK_MAX_STARI_DNU} dnech přestane `
       + 'rezidence z rozsahů vycházet. Zkontrolujte '
       + '`systemctl status auraguard-ranges.timer`.');

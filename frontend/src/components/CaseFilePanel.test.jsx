@@ -203,7 +203,7 @@ describe('ukotvení otisku (D6)', () => {
           json: async () => ({
             anchoredAt: '2026-08-27T06:00:00.000Z',
             headHash: 'a'.repeat(64),
-            message: 'AuraGuard — ukotvení otisku\nOtisk hlavy: ' + 'a'.repeat(64),
+            message: 'NexusSync Web Assurance — ukotvení otisku\nOtisk hlavy: ' + 'a'.repeat(64),
           }),
         };
       }

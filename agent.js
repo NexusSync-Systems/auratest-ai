@@ -1537,7 +1537,7 @@ export async function runAutonomousTest(url, goal, llmConfig, onStepProgress, se
     const blokaceHlidacem = [];
     await guardNavigation(context, (blokovanaUrl, duvod) => {
       blokovaneNami.add(blokovanaUrl);
-      const zaznam = `Navigaci na ${blokovanaUrl} zablokoval bezpečnostní hlídač AuraGuard: ${duvod}`;
+      const zaznam = `Navigaci na ${blokovanaUrl} zablokoval bezpečnostní hlídač NexusSync Web Assurance: ${duvod}`;
       if (!blokaceHlidacem.includes(zaznam)) blokaceHlidacem.push(zaznam);
     });
     const page = await context.newPage();
@@ -1548,7 +1548,7 @@ export async function runAutonomousTest(url, goal, llmConfig, onStepProgress, se
     const trackNetworkErrors = llmConfig.trackNetworkErrors !== false;
     const slowApiThresholdMs = llmConfig.slowApiThresholdMs || 1500;
 
-    // Injekce lokálního monitorovacího skriptu (AuraGuard)
+    // Injekce lokálního monitorovacího skriptu (NexusSync Web Assurance)
     await page.addInitScript(({ trackExceptions, trackPromiseRejections, trackLongTasks }) => {
       // Sledování JS chyb na úrovni window
       if (trackExceptions) {
@@ -1764,7 +1764,7 @@ export async function runAutonomousTest(url, goal, llmConfig, onStepProgress, se
     else if (zatrideni.kam === 'warnings') addFinding(warnings, zatrideni.text);
   });
 
-  // Měření síťové latence a zachycování HTTP chyb (AuraGuard)
+  // Měření síťové latence a zachycování HTTP chyb (NexusSync Web Assurance)
   if (trackNetworkErrors) {
     // WeakMap klíčovaná objektem requestu:
     //   • dřív se klíčovalo URL, takže dva paralelní požadavky na stejnou
@@ -2546,7 +2546,7 @@ export async function auditTranslations(url, dictionary, llmConfig) {
 }
 
 export async function analyzeSecurityVulnerabilities(events, llmConfig = {}) {
-  const prompt = `Zde jsou zachycené AuraGuard události (chyby/výjimky). Prosím analyzuj je z hlediska bezpečnosti (kybernetická bezpečnost). 
+  const prompt = `Zde jsou zachycené události (chyby/výjimky). Prosím analyzuj je z hlediska bezpečnosti (kybernetická bezpečnost).
 Hledej indikátory OWASP zranitelností (XSS, SQL Injection, IDOR, atd.), nesprávnou konfiguraci, nebo úniky citlivých dat v logovaných událostech.
 
 Vstupní data:

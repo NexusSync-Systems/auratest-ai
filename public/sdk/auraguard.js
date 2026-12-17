@@ -30,7 +30,7 @@
   }
 
   if (!projectId) {
-    console.warn('AuraGuard SDK: Nenalezen data-project-id na script tagu.');
+    console.warn('NexusSync Web Assurance SDK: Nenalezen data-project-id na script tagu.');
     return;
   }
 
@@ -182,6 +182,6 @@
   };
 
   if (currentScript && currentScript.getAttribute('data-debug') === 'true') {
-    console.log('AuraGuard SDK inicializováno pro projekt:', projectId);
+    console.log('NexusSync Web Assurance SDK inicializováno pro projekt:', projectId);
   }
 })();

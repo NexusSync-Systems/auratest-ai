@@ -1,5 +1,5 @@
 [Unit]
-Description=Denní úklid artefaktů AuraGuard
+Description=Denní úklid artefaktů NexusSync Web Assurance
 
 [Timer]
 # Ve 3:30 ráno. Rozptyl 30 minut, aby to nekolidovalo s jinými nočními

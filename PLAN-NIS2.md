@@ -33,7 +33,7 @@ nižších povinností** jich je třináct:
 Pro **režim vyšších povinností** je to 14 organizačních + 11 technických
 opatření (§ 14 odst. 1).
 
-**Kde do toho AuraGuard zapadá.** Tučně zvýrazněná tři opatření jsou jediná,
+**Kde do toho NexusSync Web Assurance zapadá.** Tučně zvýrazněná tři opatření jsou jediná,
 ke kterým dnešní skener umí přispět důkazem — a i tam jen pro webovou vrstvu.
 Zbylých deset (u vyššího režimu dvacet dva) jsou organizační věci, které
 žádný síťový skener nezměří: směrnice, role, školení, testy obnovy.
@@ -279,7 +279,7 @@ Ověřený stav k srpnu 2026:
 Článek 50 požaduje, aby poskytovatel chatbotů a generativní AI **sdělil
 uživateli, že komunikuje s AI**, a aby syntetický obsah byl označený.
 
-To je přesně to, co AuraGuard AI Act skener testuje. Takže:
+To je přesně to, co testuje skener AI Act v NexusSync Web Assurance. Takže:
 
 1. Modul má **právní oporu účinnou právě teď**, ne v budoucnu.
 2. Povinnost se **netýká jen vysoce rizikových systémů** — platí pro každý

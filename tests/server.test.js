@@ -22,7 +22,7 @@ jest.mock('../auth.js', () => {
 import request from 'supertest';
 import { app } from '../server.js';
 
-describe('AuraTest AI API Smoke Tests', () => {
+describe('NexusSync Web Assurance API Smoke Tests', () => {
   it('GET /api/sessions by měl vrátit seznam relací (200 OK)', async () => {
     const res = await request(app).get('/api/sessions');
     expect(res.statusCode).toEqual(200);
