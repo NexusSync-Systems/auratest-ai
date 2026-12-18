@@ -178,3 +178,94 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Image se v tomhle repozitáři nikdy nestavěl. Všechny joby výš běží na
+  # hostiteli GitHubu (ubuntu-24.04), kde je glibc novější než v base image,
+  # takže nesoulad mezi nativní binárkou a distribucí v image chytit nemohly
+  # — a taky nechytily: sqlite3 se zvedl na 6, base image zůstal na `-jammy`
+  # a výsledek se sestavil bez jediné chyby. Projevilo by se to až po
+  # nasazení, hláškou `version 'GLIBC_2.38' not found`.
+  #
+  # Job se schválně nepouští pokaždé. Sestavení image trvá minuty a u změny,
+  # která se obrazu netýká, by jen prodlužovalo každý běh. Proto napřed
+  # zjistíme, jestli se dotkla `Dockerfile` nebo závislostí.
+  zmeny:
+    name: Dotčené cesty
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.filtr.outputs.image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Zjistit, jestli se změnil image nebo závislosti
+        id: filtr
+        env:
+          UDALOST: ${{ github.event_name }}
+          ZAKLAD: ${{ github.event.pull_request.base.sha }}
+          PRED: ${{ github.event.before }}
+        run: |
+          set -uo pipefail
+
+          # Když se rozsah změn nepodaří určit, image se POSTAVÍ. Zbytečné
+          # sestavení stojí pár minut, vynechané by propustilo vadný obraz —
+          # a to je přesně ta chyba, kvůli které tenhle job vznikl.
+          zmeny=''
+          if [ "$UDALOST" = 'pull_request' ] && [ -n "${ZAKLAD:-}" ]; then
+            spolecny=$(git merge-base "$ZAKLAD" HEAD 2>/dev/null || echo '')
+            [ -n "$spolecny" ] && zmeny=$(git diff --name-only "$spolecny" HEAD)
+          elif [ "$UDALOST" = 'push' ] && [ -n "${PRED:-}" ] \
+               && git cat-file -e "${PRED}^{commit}" 2>/dev/null; then
+            zmeny=$(git diff --name-only "$PRED" HEAD)
+          fi
+
+          if [ -z "$zmeny" ]; then
+            echo 'Rozsah změn se nepodařilo určit (nebo jde o ruční spuštění).'
+            echo 'Image se pro jistotu postaví.'
+            echo 'image=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo 'Změněné soubory:'
+          echo "$zmeny" | sed 's/^/  /'
+          echo ''
+
+          if echo "$zmeny" | grep -qE '^(Dockerfile|\.dockerignore|package\.json|package-lock\.json|scripts/check-runtime\.mjs|\.github/workflows/ci\.yml)$'; then
+            echo 'Dotklo se to image nebo závislostí -> image se postaví.'
+            echo 'image=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Image ani závislosti se nezměnily -> sestavení se přeskočí.'
+            echo 'image=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  image:
+    name: Image (sestavení a nativní binárky)
+    needs: zmeny
+    if: needs.zmeny.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Samotné sestavení je půlka kontroly: `Dockerfile` pouští
+      # `check-runtime.mjs`, který načítá i nativní binárku sqlite3.
+      # Vadná kombinace base image a prebuildu tedy shodí build.
+      - name: Sestavit image
+        run: docker build --tag auratest:ci .
+
+      # Druhá půlka: build běží jako root, aplikace jako `ubuntu`. Problém
+      # s právy k binárce nebo k HOME by se ukázal až tady.
+      - name: Ověřit prostředí uvnitř image pod uživatelem aplikace
+        run: docker run --rm auratest:ci node scripts/check-runtime.mjs
+
+      - name: Ověřit, že se db-connector načte
+        run: |
+          docker run --rm auratest:ci node -e "
+            const db = require('./db-connector.js');
+            if (!db) { throw new Error('db-connector.js se nenačetl'); }
+            console.log('db-connector.js se načetl, sqlite3 je v pořádku.');
+          "
