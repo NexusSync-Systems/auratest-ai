@@ -1,3 +1,9 @@
+/**
+ * @vitest-environment node
+ *
+ * Tenhle test ani modul pod ním nesahají na DOM, takže jsdom nepotřebují.
+ * Viz frontend/VITEST-PROSTREDI.md.
+ */
 import { runWithConcurrency, fetchConcurrencyLimit, FALLBACK_CONCURRENCY } from './run-queue.js';
 
 /**

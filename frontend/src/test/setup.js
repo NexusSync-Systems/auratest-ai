@@ -7,6 +7,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Testy označené `@vitest-environment node` běží BEZ DOM, ale setupFiles se
+// pouští všem. Bez téhle podmínky padaly na `ReferenceError: Element is not
+// defined` dřív, než se spustil první test.
+//
+// Vše níž je doplňování chybějících kusů prohlížeče, takže v node prostředí
+// není co doplňovat.
+if (typeof window === 'undefined') {
+  // Node prostředí: žádný DOM, nic k doplnění.
+} else {
+
 // jsdom nemá scrollIntoView ani matchMedia — App.jsx obojí používá.
 Element.prototype.scrollIntoView = vi.fn();
 
@@ -35,3 +45,5 @@ class MockWebSocket {
 }
 window.WebSocket = MockWebSocket;
 globalThis.MockWebSocket = MockWebSocket;
+
+}
