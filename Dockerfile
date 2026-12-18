@@ -1,7 +1,22 @@
 # Verze musí odpovídat `playwright` v package.json — image nese předinstalované
 # binárky prohlížečů pro svou verzi. Při nesouladu (image 1.44 vs balíček 1.60)
 # končí běh chybou "Executable doesn't exist".
-FROM mcr.microsoft.com/playwright:v1.66.0-jammy AS builder
+#
+# PROČ `noble` A NE `jammy`
+# `sqlite3` 6 se instaluje přes `prebuild-install -r napi || node-gyp rebuild`,
+# tedy nejdřív stáhne hotovou binárku a teprve při neúspěchu kompiluje.
+# Hotové binárky 6.0.x se staví na Ubuntu 24.04 a vyžadují GLIBC_2.38
+# (a GLIBCXX_3.4.31). Ubuntu 22.04 má glibc 2.35, takže se binárka nenačte
+# a běh skončí na `version 'GLIBC_2.38' not found`.
+#
+# Zrádné je, že `npm ci` přitom skončí nulou — prebuild se vybírá podle
+# platformy a architektury, ne podle verze glibc. Chyba se proto neprojeví
+# při sestavení image, ale až ve chvíli, kdy si aplikace o sqlite3 řekne.
+# Noble je Ubuntu 24.04 (glibc 2.39), kde binárka sedí.
+#
+# Tohle hlídá `tests/playwright-verze.test.js`: dokud je sqlite3 na 6 a výš,
+# nesmí tag končit na starší distribuci.
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS builder
 
 WORKDIR /app
 
@@ -50,7 +65,7 @@ RUN cd frontend && npm run build
 # Runtime: bez devDependencies (jest, eslint, vitest, supertest, concurrently)
 # a bez zdrojů frontendu.
 # ─────────────────────────────────────────────────────────────────────────────
-FROM mcr.microsoft.com/playwright:v1.66.0-jammy
+FROM mcr.microsoft.com/playwright:v1.66.0-noble
 
 WORKDIR /app
 
