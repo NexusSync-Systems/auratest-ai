@@ -22,9 +22,13 @@ updates:
     groups:
       # `playwright` je runtime závislost, `@playwright/test` vývojová, takže
       # bez skupiny chodí každý zvlášť — a verze se přitom musí shodovat i s
-      # tagem image v Dockerfile (`mcr.microsoft.com/playwright:vX.Y.Z-jammy`),
+      # tagem image v Dockerfile (`mcr.microsoft.com/playwright:vX.Y.Z-<distro>`),
       # jinak běh končí na „Executable doesn't exist". Verze jsou proto
       # připnuté přesně, bez caretu, a drží je i `overrides.playwright-core`.
+      #
+      # Distribuci v tagu tu schválně neuvádíme: po #126 je to `noble` a dřív
+      # bylo `jammy`, takže konkrétní jméno tady jen zastarává. Shodu verzí
+      # i vhodnost distribuce hlídá `tests/playwright-verze.test.js`.
       #
       # Musí být před `dev-dependencies`, jinak by `@playwright/test` spadl tam.
       playwright:
