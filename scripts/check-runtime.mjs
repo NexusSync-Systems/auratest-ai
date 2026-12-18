@@ -17,6 +17,11 @@
  * Skript proto vypíše, co prostředí skutečně umí, aby to bylo vidět
  * v logu CI vedle výsledku testů — ne až v produkci na zákaznickém webu.
  *
+ * DRUHÁ VĚC, KTEROU HLÍDÁ: NATIVNÍ BINÁRKA SQLITE3
+ * Stejný druh tiché závady umí způsobit i nesoulad mezi nativní binárkou
+ * a glibc v base image. Protože `Dockerfile` tenhle skript pouští při
+ * sestavení, je to nejlevnější místo, kde takový image zastavit.
+ *
  * ROZDÍL MEZI SELHÁNÍM A UPOZORNĚNÍM
  * Skript končí nenulově jen tehdy, když prostředí nesplňuje POŽADAVEK,
  * který má kód napsaný v hlavičce (OpenSSL 3.5+). Nedostupná jednotlivá
@@ -26,6 +31,7 @@
  * v reportu označená jako neměřitelná, ne jako neprůkazný výsledek měření.
  */
 import tls from 'tls';
+import { createRequire } from 'module';
 import { CIPHER_PROBES, PQC_GROUP } from '../tls-audit.js';
 
 /** Hlavička `tls-audit.js` požaduje OpenSSL 3.5+ kvůli hybridní PQC skupině. */
@@ -60,6 +66,56 @@ function sondaDostupna(ciphers) {
   }
 }
 
+/**
+ * Načte se na tomhle stroji nativní binárka sqlite3 a umí vykonat SQL?
+ *
+ * PROČ TO PATŘÍ SEM
+ * Prebuildy sqlite3 6.x pro Linux se staví na ubuntu-24.04 a požadují
+ * GLIBC_2.38. Na starší distribuci (jammy má 2.35) `npm ci` doběhne
+ * s kódem 0, protože prebuild se vybírá podle platformy a architektury,
+ * NE podle verze glibc. Spadne až `require`, hláškou
+ * `version 'GLIBC_2.38' not found`.
+ *
+ * Tenhle repozitář si tím prošel: jedna změna zvedla sqlite3 na 6,
+ * druhá nechala base image na `-jammy`, a výsledný image se sestavil
+ * bez jediné chyby. Testy ani CI to chytit nemohly — běží na hostiteli,
+ * kde je glibc novější než v image.
+ *
+ * ROZLIŠENÍ, KTERÉ TU MUSÍ BÝT
+ * Chybějící balíček není vada prostředí, jen se skript pustil bez
+ * `npm ci` — to je upozornění. Nenačtená nebo nefunkční binárka vada
+ * prostředí JE a musí skončit nenulově, jinak se vadný image nasadí.
+ */
+async function sqlite3Funguje() {
+  let sqlite3;
+  try {
+    sqlite3 = createRequire(import.meta.url)('sqlite3');
+  } catch (err) {
+    const zprava = String(err?.message || err).split('\n')[0];
+    const chybi = err?.code === 'MODULE_NOT_FOUND' && /sqlite3/.test(zprava);
+    return { stav: chybi ? 'chybi' : 'vada', detail: zprava };
+  }
+
+  if (typeof sqlite3?.Database !== 'function') {
+    return { stav: 'vada', detail: 'modul se načetl, ale sqlite3.Database chybí' };
+  }
+
+  // Načtení binárky je hlavní past, ale samo o sobě nedokazuje, že umí
+  // vykonat dotaz. Databáze je v paměti, takže se nic nezapisuje na disk
+  // ani do ledgeru.
+  return await new Promise((resolve) => {
+    const db = new sqlite3.Database(':memory:');
+    db.run('CREATE TABLE kontrola (a INTEGER)', (err) => {
+      db.close();
+      resolve(
+        err
+          ? { stav: 'vada', detail: String(err.message || err).split('\n')[0] }
+          : { stav: 'ok', detail: sqlite3.VERSION || 'verze neuvedena' }
+      );
+    });
+  });
+}
+
 const openssl = process.versions.openssl;
 const verze = parseOpenSsl(openssl);
 
@@ -84,6 +140,23 @@ if (!verze) {
   );
   selhani++;
 }
+
+const sqlite = await sqlite3Funguje();
+if (sqlite.stav === 'ok') {
+  console.log(`sqlite3: nativní binárka se načetla a vykonala dotaz (SQLite ${sqlite.detail})`);
+} else if (sqlite.stav === 'chybi') {
+  console.log(`sqlite3: UPOZORNĚNÍ — balíček není nainstalovaný (${sqlite.detail}).`);
+  console.log('         Spusť `npm ci`. Kontrola binárky tím zůstala neprovedená.');
+} else {
+  console.error(`CHYBA: nativní binárka sqlite3 nefunguje — ${sqlite.detail}`);
+  console.error(
+    'Nejčastější příčina je base image se starší glibc, než na jaké je ' +
+      'prebuild postavený. Řešení je sladit tag image s požadavkem ' +
+      'sqlite3, ne balíček odinstalovat.'
+  );
+  selhani++;
+}
+console.log('');
 
 console.log('Sondy na sady šifer:');
 const mrtve = [];
