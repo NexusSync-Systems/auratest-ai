@@ -7,17 +7,45 @@
 > jednou hodinu hledání, protože skripty v `deploy/` mluví o účtu `ubuntu`
 > a klíči `~/.ssh/auraguard`, které na Nexu neplatí.
 >
+> ### ⚠️ ADRESA NÍŽ UŽ NEPLATÍ — OVĚŘENO 18. 12. 2026
+>
+> Původně tu stálo `4.223.166.194` a https://auraguard.nexusstack.eu.
+> Ani jedno dnes nefunguje a stálo to další hledání, tentokrát přes dva
+> stroje. Co bylo změřeno z Macu:
+>
+> | co | výsledek |
+> |---|---|
+> | `4.223.166.194` porty 22, 80, 443 | **nedosažitelné**, SSH vyprší |
+> | `auraguard.nexusstack.eu` | **žádný A záznam** (NS: spaceship.net) |
+> | `57.174.233.106` porty 22, 80, 443 | otevřené |
+> | `57.174.233.106:80` | `308` na HTTPS, hlavička `Server: Caddy` |
+> | SSH banner tamtéž | `OpenSSH_9.6p1 Ubuntu-3ubuntu13.20` (Ubuntu 24.04) |
+>
+> Ta živá IP patří VM **`vm-auraguard-pilot`** (Azure, Sweden Central,
+> skupina prostředků zobrazená v portálu, NSG `vm-auraguard-pilot-nsg`).
+> SSH je v NSG povolené z JEDINÉ adresy (pravidlo `default-allow-ssh`,
+> priorita 1010), takže odjinud než z té sítě se nepřipojíš, i když je
+> port otevřený. Konkrétní adresa je v portálu Azure, schválně ji sem
+> nepíšu: je to něčí domácí IP, tedy osobní údaj, a ten do repozitáře
+> nepatří — u nástroje na GDPR obzvlášť. Když se změní poskytovatel
+> nebo se připojuješ odjinud, uprav pravidlo tam.
+>
+> **Co ověřené NENÍ:** na jaké doménové jméno je Caddy nastavený. TLS se
+> bez správného jména vůbec nenaváže (`openssl` i `curl` končí chybou),
+> takže se to pozná jedině z `Caddyfile` na serveru. Dokud to někdo
+> nedoplní sem, neuvádí tenhle dokument funkční veřejnou adresu.
+>
 > | | |
 > |---|---|
 > | Poskytovatel | Azure, předplatné NexusStack Production |
 > | Skupina prostředků | `rg-signing`, oblast Sweden Central |
-> | Veřejná IP | `4.223.166.194` |
-> | Účet | `nexus` |
+> | Veřejná IP | `57.174.233.106` (VM `vm-auraguard-pilot`) |
+> | Účet | `nexus` *(nepotvrzeno pro tuhle VM, platilo pro starou)* |
 > | Systém | Ubuntu 24.04 |
-> | Adresa | https://auraguard.nexusstack.eu |
+> | Adresa | **neznámá** — viz odstavec výš |
 >
 > ```
-> ssh -i ~/.ssh/nexus_hub_ed25519 nexus@4.223.166.194
+> ssh -i ~/.ssh/nexus_hub_ed25519 nexus@57.174.233.106
 > cd ~/auratest-ai && git pull && bash deploy/deploy.sh
 > ```
 >
