@@ -8,7 +8,7 @@ import http from 'http';
 import { randomUUID, timingSafeEqual } from 'crypto';
 import { WebSocketServer } from 'ws';
 import cors from 'cors';
-import { zkontrolujStariSnimku } from './cloud-ranges.js';
+import { hlidejStariSnimku } from './cloud-ranges.js';
 import path from 'path';
 import fs from 'fs';
 import { runAutonomousTest, comparePages, auditTranslations, extractInternalLinks, analyzeSecurityVulnerabilities, auditAccessibility, auditNIS2AndPQC, auditGreenAndResidency, generateAutoHealPatch, auditCRA_SBOM, runChaosTest, getGridEnergyStatus, auditAIAct, auditStrictCookies, auditCRAVulnerabilities, checkPage, checkForm } from './agent.js';
@@ -3129,7 +3129,12 @@ if (process.env.NODE_ENV !== 'test') {
     // až po 90 dnech, a i to jen jako CHYBĚJÍCÍ výsledek u rezidence.
     // Log kontejneru se archivuje jinam než záznam, takže je to správné
     // místo: je to stav NAŠÍ instalace, ne tvrzení o auditovaném webu.
-    zkontrolujStariSnimku();
+    //
+    // `hlidej…` a ne `zkontroluj…`: kontejner má `restart: unless-stopped`
+    // a běží týdny. Jednorázová kontrola při startu by snímek svěží v tu
+    // chvíli nechala přehoupnout se přes 30 i přes 90 dnů, aniž by padla
+    // jediná řádka. Časovač je `unref`-nutý, takže ukončení serveru nedrží.
+    hlidejStariSnimku();
   });
 }
 

@@ -1,10 +1,16 @@
 import fs from 'fs';
+import { readFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
+import { join } from 'path';
+
+// `import.meta` pod babel-jest není k dispozici, proto cesta od kořene.
+const KOREN = process.cwd();
 import {
   ipv4ToInt, cidrToRange, lookupCloudIp, rangesSnapshot, clearCache,
   ipv6ToBigInt, cidr6ToRange, bigIntNaHex, maIpv6Rozsahy,
   stariSnimkuDnu, jeSnimekZastaraly, SNIMEK_MAX_STARI_DNU, odmapujIpv4, loadRanges, RANGES_FALLBACK, zkontrolujStariSnimku,
+  hlidejStariSnimku, SNIMEK_KONTROLA_INTERVAL_MS, SNIMEK_VAROVAT_PO_DNECH,
 } from '../cloud-ranges.js';
 import { regionCountry, knownRegionCount } from '../cloud-regions.js';
 
@@ -719,5 +725,79 @@ describe('varování o stárnoucím snímku', () => {
     const hlasky = [];
     expect(zkontrolujStariSnimku((m) => hlasky.push(m), soubor)).toBe('bez-data');
     expect(hlasky[0]).toMatch(/neuvádí datum/);
+  });
+});
+
+/**
+ * Kontrola při startu nestačila, když server běží měsíce.
+ *
+ * `zkontrolujStariSnimku` se volala jedině z `server.listen`. Produkční
+ * kontejner má `restart: unless-stopped`, takže snímek svěží při startu
+ * se mohl přehoupnout přes 30 i přes 90 dnů, aniž by padla jediná řádka
+ * do logu. Mechanismus, který má odhalit neběžící obnovu, tím porážela
+ * vlastní doba běhu serveru.
+ */
+describe('hlídání stáří snímku se opakuje, ne jen při startu', () => {
+  const snimekSDatem = (isoDatum) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auraguard-hlidac-'));
+    const soubor = path.join(dir, 'cloud-ranges.json');
+    fs.writeFileSync(soubor, JSON.stringify({
+      generatedAt: isoDatum, sources: [],
+      ranges: [rozsah('aws', '52.30.0.0/16', 'eu-west-1', 'EC2')],
+    }), 'utf8');
+    clearCache();
+    return soubor;
+  };
+  const dnuZpet = (n) => new Date(Date.now() - n * 86400000).toISOString();
+
+  it('ozve se hned při startu, nečeká na první tik', () => {
+    const hlasky = [];
+    const casovac = hlidejStariSnimku((m) => hlasky.push(m), snimekSDatem(dnuZpet(120)), 60000);
+    clearInterval(casovac);
+    expect(hlasky).toHaveLength(1);
+    expect(hlasky[0]).toMatch(/UŽ NEVYCHÁZÍ/);
+  });
+
+  it('a pak znovu, dokud trvá důvod', async () => {
+    const hlasky = [];
+    const casovac = hlidejStariSnimku((m) => hlasky.push(m), snimekSDatem(dnuZpet(45)), 25);
+    await new Promise((hotovo) => setTimeout(hotovo, 120));
+    clearInterval(casovac);
+    // Přesný počet tiků nezkoumáme, ten závisí na vytížení stroje. Jde
+    // o to, že se kontrola opakuje a nezůstalo jen u startovní hlášky.
+    expect(hlasky.length).toBeGreaterThan(2);
+    for (const h of hlasky) expect(h).toMatch(/auraguard-ranges\.timer/);
+  });
+
+  it('čerstvý snímek mlčí i po několika ticích', async () => {
+    const hlasky = [];
+    const casovac = hlidejStariSnimku((m) => hlasky.push(m), snimekSDatem(dnuZpet(3)), 20);
+    await new Promise((hotovo) => setTimeout(hotovo, 100));
+    clearInterval(casovac);
+    expect(hlasky).toHaveLength(0);
+  });
+
+  it('časovač nedrží proces naživu', () => {
+    // Bez `unref` by se po testech neukončil ani jest, a hlavně by
+    // `docker stop` musel čekat na vypršení timeoutu.
+    const casovac = hlidejStariSnimku(() => {}, snimekSDatem(dnuZpet(3)), 60000);
+    expect(typeof casovac.hasRef).toBe('function');
+    expect(casovac.hasRef()).toBe(false);
+    clearInterval(casovac);
+  });
+
+  it('server.js hlídač doopravdy volá, ne jen jednorázovou kontrolu', () => {
+    // Celá oprava stojí na tomhle jediném volání. Kdyby se vrátilo na
+    // `zkontrolujStariSnimku()`, choval by se server zase jako dřív
+    // a žádný jiný test by to nepoznal — hlídač sám by dál procházel.
+    const server = readFileSync(join(KOREN, 'server.js'), 'utf8');
+    expect(server).toMatch(/hlidejStariSnimku\(\)/);
+    expect(server).not.toMatch(/\n\s*zkontrolujStariSnimku\(\)/);
+  });
+
+  it('interval je denní — třicet příležitostí před prvním prahem', () => {
+    expect(SNIMEK_KONTROLA_INTERVAL_MS).toBe(86400000);
+    const prilezitosti = SNIMEK_VAROVAT_PO_DNECH * 86400000 / SNIMEK_KONTROLA_INTERVAL_MS;
+    expect(prilezitosti).toBe(30);
   });
 });

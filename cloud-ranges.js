@@ -498,6 +498,43 @@ export function zkontrolujStariSnimku(log = console.warn, file = RANGES_FILE) {
 }
 
 /**
+ * Jak často kontrolu opakovat, když server běží dál.
+ *
+ * PROČ TO NESTAČÍ ZKONTROLOVAT PŘI STARTU
+ * `zkontrolujStariSnimku` se volala jedině z `server.listen`. Produkční
+ * kontejner má `restart: unless-stopped` a běží týdny až měsíce, takže
+ * se snímek svěží při startu mohl přehoupnout přes 30 i přes 90 dnů,
+ * aniž by padla jediná řádka do logu. Mechanismus, který má odhalit
+ * neběžící obnovu, tím porážela vlastní doba běhu serveru.
+ *
+ * Je to sourozenec nálezu o cachi výš: tam dávala uklidňující odpověď
+ * cache klíčovaná jen jménem souboru, tady ji dává jednorázové spuštění.
+ *
+ * Denně: prahy jsou 30 a 90 dnů, takže je to třicet příležitostí všimnout
+ * si dřív, než snímek přestane nést verdikt. Cena je jeden `statSync` —
+ * `loadRanges` cachuje podle času změny, takže se 15MB soubor znovu
+ * nečte, dokud se nezmění.
+ */
+export const SNIMEK_KONTROLA_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Zkontroluje stáří snímku hned a pak znovu každých `interval` ms.
+ *
+ * Vrací časovač, aby šel v testech zastavit. Je `unref`-nutý: nesmí držet
+ * proces naživu, jinak by se po něm neukončil ani `npm test`.
+ */
+export function hlidejStariSnimku(
+  log = console.warn,
+  file = RANGES_FILE,
+  interval = SNIMEK_KONTROLA_INTERVAL_MS
+) {
+  zkontrolujStariSnimku(log, file);
+  const casovac = setInterval(() => zkontrolujStariSnimku(log, file), interval);
+  if (typeof casovac.unref === 'function') casovac.unref();
+  return casovac;
+}
+
+/**
  * Stáří snímku ve dnech, nebo `null` když snímek nemá datum.
  */
 export function stariSnimkuDnu(file = RANGES_FILE, ted = Date.now()) {
