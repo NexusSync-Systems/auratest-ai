@@ -95,11 +95,20 @@ berou výhradně z prostředí, nikdy z requestu: umí vypnout sandbox.
 
 Oracle Always Free je ARM (Ampere A1). Playwright publikuje multi-arch images,
 takže `docker pull` by měl vzít arm64 variantu sám — ale je to potřeba ověřit
-pro konkrétní `v1.64.1-jammy`, ne předpokládat.
+pro konkrétní tag, který je právě v `Dockerfile`, ne předpokládat. **Tenhle
+krok se musí zopakovat při každé změně tagu**, verze i distribuce.
 
 ```bash
-docker manifest inspect mcr.microsoft.com/playwright:v1.64.1-jammy \
+docker manifest inspect mcr.microsoft.com/playwright:v1.66.0-noble \
   | grep -A2 '"architecture"'
+```
+
+Bez Dockeru po ruce se na totéž dá zeptat registru přímo:
+
+```bash
+curl -s -H "Accept: application/vnd.oci.image.index.v1+json" \
+  https://mcr.microsoft.com/v2/playwright/manifests/v1.66.0-noble \
+  | grep -o '"architecture":"[a-z0-9]*"' | sort -u
 ```
 
 Pokud arm64 chybí, jsou dvě cesty: povýšit Playwright na verzi, která ho má
@@ -107,14 +116,24 @@ Pokud arm64 chybí, jsou dvě cesty: povýšit Playwright na verzi, která ho m�
 exist"), nebo vzít x86 Oracle instanci (1/8 OCPU, 1 GB RAM — na Chromium málo)
 a přesunout hlavní běh na Cloud Run.
 
-**✅ Ověřeno — arm64 existuje.** Multi-arch manifest tagu `v1.64.1-jammy`
-obsahuje `linux/amd64` i `linux/arm64`, takže `docker pull` na A1 vybere
-arm64 sám.
+**✅ Ověřeno — arm64 existuje.** Index tagu `v1.66.0-noble` obsahuje
+`linux/amd64` i `linux/arm64`, takže `docker pull` na A1 vybere arm64 sám.
+Ověřeno 18. 12. 2026 proti registru, po přechodu na `noble` (#126). Pro
+úplnost: `v1.64.1-jammy` i `v1.66.0-jammy` arm64 mají taky, takže přechod
+na noble tenhle předpoklad nezměnil.
+
+**Nativní binárka sqlite3 na ARM.** Od sqlite3 6 (#123) na tom závisí víc:
+balíček se instaluje přes `prebuild-install -r napi || node-gyp rebuild`
+a `Dockerfile` žádné překladače nedoinstalovává, takže chybějící prebuild
+by znamenal pád, ne tichou kompilaci. Vydání 6.0.1 publikuje
+`sqlite3-v6.0.1-napi-v6-linux-arm64.tar.gz` (ověřeno 18. 12. 2026), takže
+A1 je pokrytá. Pozor na jména: varianty pro musl mají v názvu `linuxmusl`,
+glibc varianta je prosté `linux-arm64`.
 
 Pozor na posun proti verzi 1.60.0: explicitní varianty tagů
-(`v1.64.1-jammy-arm64`, `v1.64.1-noble-arm64`) už v registru **nejsou** —
-u téhle verze je Playwright nepublikuje. Jejich 404 proto není signálem, že
-arm64 chybí; rozhodující je obsah manifestu, ne existence tagu. Dřívější
+(`vX.Y.Z-jammy-arm64`, `vX.Y.Z-noble-arm64`) už v registru **nejsou** —
+Playwright je u těchhle verzí nepublikuje. Jejich 404 proto není signálem, že
+arm64 chybí; rozhodující je obsah indexu, ne existence tagu. Dřívější
 ověření u 1.60.0 se opíralo právě o existenci těch tagů, takže ten postup
 už neplatí.
 
