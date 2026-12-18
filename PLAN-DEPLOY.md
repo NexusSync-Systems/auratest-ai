@@ -99,7 +99,7 @@ pro konkrétní tag, který je právě v `Dockerfile`, ne předpokládat. **Tenh
 krok se musí zopakovat při každé změně tagu**, verze i distribuce.
 
 ```bash
-docker manifest inspect mcr.microsoft.com/playwright:v1.66.0-noble \
+docker manifest inspect mcr.microsoft.com/playwright:v1.66.1-noble \
   | grep -A2 '"architecture"'
 ```
 
@@ -107,8 +107,8 @@ Bez Dockeru po ruce se na totéž dá zeptat registru přímo:
 
 ```bash
 curl -s -H "Accept: application/vnd.oci.image.index.v1+json" \
-  https://mcr.microsoft.com/v2/playwright/manifests/v1.66.0-noble \
-  | grep -o '"architecture":"[a-z0-9]*"' | sort -u
+  https://mcr.microsoft.com/v2/playwright/manifests/v1.66.1-noble \
+  | grep -oE '"architecture":\s*"[a-z0-9]+"' | sort -u
 ```
 
 Pokud arm64 chybí, jsou dvě cesty: povýšit Playwright na verzi, která ho má
@@ -116,11 +116,19 @@ Pokud arm64 chybí, jsou dvě cesty: povýšit Playwright na verzi, která ho m�
 exist"), nebo vzít x86 Oracle instanci (1/8 OCPU, 1 GB RAM — na Chromium málo)
 a přesunout hlavní běh na Cloud Run.
 
-**✅ Ověřeno — arm64 existuje.** Index tagu `v1.66.0-noble` obsahuje
+**✅ Ověřeno — arm64 existuje.** Index tagu `v1.66.1-noble` obsahuje
 `linux/amd64` i `linux/arm64`, takže `docker pull` na A1 vybere arm64 sám.
-Ověřeno 18. 12. 2026 proti registru, po přechodu na `noble` (#126). Pro
-úplnost: `v1.64.1-jammy` i `v1.66.0-jammy` arm64 mají taky, takže přechod
-na noble tenhle předpoklad nezměnil.
+Ověřeno 18. 12. 2026 proti registru, nejdřív pro `v1.66.0-noble` (#126)
+a pak znovu pro `v1.66.1-noble` při povýšení. Pro úplnost: arm64 mají
+i `v1.64.1-jammy`, `v1.66.0-jammy` a `v1.66.0-noble`, takže ani přechod
+na noble, ani tenhle patch předpoklad nezměnily.
+
+POZOR NA VZOR V GREPU. Index má za dvojtečkou mezeru
+(`"architecture": "arm64"`), takže vzor bez `\s*` nenajde NIC — a prázdný
+výstup se snadno přečte jako „arm64 chybí", což je pravý opak pravdy.
+Právě na tohle naběhl první pokus o ověření 1.66.1. Když výstup nic
+nevrátí, ověř nejdřív `curl -o /dev/null -w '%{http_code}'`, jestli vůbec
+přišla odpověď 200.
 
 **Nativní binárka sqlite3 na ARM.** Od sqlite3 6 (#123) na tom závisí víc:
 balíček se instaluje přes `prebuild-install -r napi || node-gyp rebuild`
