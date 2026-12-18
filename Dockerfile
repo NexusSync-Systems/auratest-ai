@@ -16,7 +16,7 @@
 #
 # Tohle hlídá `tests/playwright-verze.test.js`: dokud je sqlite3 na 6 a výš,
 # nesmí tag končit na starší distribuci.
-FROM mcr.microsoft.com/playwright:v1.66.0-noble AS builder
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS builder
 
 WORKDIR /app
 
@@ -65,7 +65,7 @@ RUN cd frontend && npm run build
 # Runtime: bez devDependencies (jest, eslint, vitest, supertest, concurrently)
 # a bez zdrojů frontendu.
 # ─────────────────────────────────────────────────────────────────────────────
-FROM mcr.microsoft.com/playwright:v1.66.0-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
 
 WORKDIR /app
 
