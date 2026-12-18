@@ -7,17 +7,63 @@
 > jednou hodinu hledání, protože skripty v `deploy/` mluví o účtu `ubuntu`
 > a klíči `~/.ssh/auraguard`, které na Nexu neplatí.
 >
+> ### ⚠️ ADRESA ZMĚNĚNA — OVĚŘENO NA SERVERU 18. 12. 2026
+>
+> Původně tu stálo `4.223.166.194` a https://auraguard.nexusstack.eu.
+> **Ani jedno už neexistuje** a stálo to hodinu hledání přes dva stroje.
+> Níž je stav ověřený přímo na VM, ne z paměti.
+>
+> | co | zjištěno |
+> |---|---|
+> | `4.223.166.194` porty 22, 80, 443 | nedosažitelné, SSH vyprší |
+> | `auraguard.nexusstack.eu` | žádný A záznam |
+> | `assurance.nexusstack.eu` | **→ 57.174.233.106, HTTP 200** |
+> | certifikát | Let's Encrypt, platný do 11. 3. 2027 |
+> | kontejner aplikace | `nexus-sync-web-assurance`, healthy |
+> | reverzní proxy | `assurance-caddy`, síť `host`, proxy na 127.0.0.1:3002 |
+>
+> SSH je v NSG povolené z JEDINÉ adresy (pravidlo `default-allow-ssh`,
+> priorita 1010). Konkrétní adresa je v portálu Azure, schválně ji sem
+> nepíšu: je to něčí domácí IP, tedy osobní údaj, a ten do repozitáře
+> nepatří — u nástroje na GDPR obzvlášť.
+>
 > | | |
 > |---|---|
-> | Poskytovatel | Azure, předplatné NexusStack Production |
-> | Skupina prostředků | `rg-signing`, oblast Sweden Central |
-> | Veřejná IP | `4.223.166.194` |
-> | Účet | `nexus` |
-> | Systém | Ubuntu 24.04 |
-> | Adresa | https://auraguard.nexusstack.eu |
+> | Poskytovatel | Azure, Sweden Central |
+> | Skupina prostředků | `rg-auraguard-pilot` |
+> | VM | `vm-auraguard-pilot`, Standard D2s v5 (2 vCPU, 8 GiB) |
+> | Veřejná IP | `57.174.233.106` |
+> | Účet | `azureuser` |
+> | Klíč | `~/Downloads/vm-auraguard-pilot_key.pem` |
+> | Systém | Ubuntu 24.04.5 LTS |
+> | Adresa | **https://assurance.nexusstack.eu** |
+> | Adresář aplikace | `~/auraguard-pilot/app` |
+>
+> ### Obnova snímku IP rozsahů na pilotu
+>
+> Jednotky `deploy/auraguard-ranges.{service,timer}` v tomhle repozitáři
+> na pilotní VM NESEDÍ: mluví o účtu `nexus`, adresáři
+> `/home/nexus/auratest-ai` a compose projektu `auratest-ai`.
+>
+> Na pilotu je proto nainstalovaná vlastní varianta, která volá
+> `docker exec` do běžícího kontejneru:
 >
 > ```
-> ssh -i ~/.ssh/nexus_hub_ed25519 nexus@4.223.166.194
+> ExecStart=/usr/bin/docker exec nexus-sync-web-assurance \
+>   node /app/scripts/update-cloud-ranges.mjs
+> ```
+>
+> Ověřeno 18. 12. 2026: zápis dorazí do bind svazku a běžící aplikace
+> nový snímek vidí BEZ restartu (cache v `loadRanges` je klíčovaná časem
+> změny souboru). Timer běží v neděli ve 4:15 UTC.
+>
+> **Proč na tom záleží:** než se timer nainstaloval, byl snímek na
+> produkci 91 dnů starý při prahu 90 — rezidence dat z rozsahů tedy
+> pilotnímu provozu už nevycházela, a nikde to nebylo vidět než v logu
+> kontejneru při startu.
+>
+> ```
+> ssh -i ~/Downloads/vm-auraguard-pilot_key.pem azureuser@57.174.233.106
 > cd ~/auratest-ai && git pull && bash deploy/deploy.sh
 > ```
 >
