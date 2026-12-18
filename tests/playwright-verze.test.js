@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { execFileSync } from 'child_process';
 
 // `import.meta` pod babel-jest není k dispozici, proto cesta od kořene
 // projektu. `process.cwd()` je při běhu jestu vždy kořen repozitáře.
@@ -89,9 +90,66 @@ describe('image sedí s nativní binárkou sqlite3', () => {
     // skončí nulou a teprve běh spadne na `version 'GLIBC_2.38' not found`.
     //
     // CI image nestaví, takže to nezachytila žádná kontrola. Odtud ten test.
+    //
+    // Druhou vrstvu drží `check-runtime.mjs`: ten binárku při sestavení
+    // image doopravdy načte, takže chytí i nesoulad, který tenhle statický
+    // test předvídat nemůže (jiný balíček, jiný požadavek na glibc).
+    // Viz describe níž.
     if (sqliteMajor < 6) return;
     for (const d of distribuce) {
       expect(STARA_GLIBC).not.toContain(d);
     }
+  });
+});
+
+describe('sestavení image kontroluje nativní binárku', () => {
+  // Statický test výš hlídá jen to, co jde vyčíst z `Dockerfile`: tag
+  // distribuce proti major verzi sqlite3. Nesoulad u jiného nativního
+  // balíčku, nebo u sqlite3 s jiným požadavkem na glibc, by minul.
+  //
+  // Proto `check-runtime.mjs` binárku doopravdy načte a vykoná na ní dotaz.
+  // `Dockerfile` ten skript pouští při sestavení, takže vadný image vůbec
+  // nevznikne — a to i mimo CI, třeba při ručním buildu na serveru.
+  const skript = readFileSync(join(KOREN, 'scripts', 'check-runtime.mjs'), 'utf8');
+
+  it('check-runtime nativní binárku sqlite3 načítá', () => {
+    // Skript je ESM, takže CJS modul načítá přes `createRequire`.
+    expect(skript).toMatch(/createRequire\([^)]*\)\(['"]sqlite3['"]\)/);
+  });
+
+  it('na binárce taky vykoná dotaz, nejen ji načte', () => {
+    // Načtení je hlavní past, ale samo nedokazuje, že binárka funguje.
+    expect(skript).toMatch(/CREATE TABLE/);
+  });
+
+  it('databáze kontroly je v paměti, takže nic nezapisuje', () => {
+    // Pravidlo projektu: testy ani kontroly nesmí sahat na skutečná data
+    // ani na ledger. Jiná cesta k databázi by to porušila.
+    const databaze = skript.match(/new sqlite3\.Database\(([^)]*)\)/g) || [];
+    expect(databaze.length).toBeGreaterThan(0);
+    for (const d of databaze) expect(d).toContain(':memory:');
+  });
+
+  it('chybějící balíček je upozornění, ne vada prostředí', () => {
+    // Rozlišení je schválně: kdo pustí skript bez `npm ci`, nemá vadné
+    // prostředí. Kdyby i tohle končilo nenulově, ztratila by nenulová
+    // návratová hodnota svůj význam.
+    expect(skript).toMatch(/MODULE_NOT_FOUND/);
+    expect(skript).toMatch(/UPOZORNĚNÍ/);
+  });
+
+  it('Dockerfile ten skript při sestavení pouští', () => {
+    // Bez tohohle řádku je celá pojistka mrtvá, aniž by to bylo poznat.
+    expect(dockerfile).toMatch(/RUN\s+node\s+scripts\/check-runtime\.mjs/);
+  });
+
+  it('a na tomhle stroji skript doopravdy projde', () => {
+    // Jediný test v souboru, který něco spustí. Ostatní čtou text; tenhle
+    // ověří, že kontrola na zdravém prostředí nehlásí planý poplach.
+    const vystup = execFileSync('node', [join(KOREN, 'scripts', 'check-runtime.mjs')], {
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    expect(vystup).toMatch(/sqlite3: nativní binárka se načetla/);
   });
 });
