@@ -246,13 +246,47 @@ describe('globální rozsahy a zkrácené názvy', () => {
   });
 
   it('regiony bez doloženého umístění zůstávají neprůkazné', () => {
-    // Tyhle v dokumentaci poskytovatele NEJSOU (ověřeno 18. 9. 2026)
-    // a jméno země v sobě nenesou. Odhadnout u evropského regionu zemi
-    // by znamenalo tvrdit něco o EHP bez podkladu.
+    // Tyhle v dokumentaci poskytovatele NEJSOU (ověřeno 18. 9. a znovu
+    // 17. 12. 2026) a jméno země v sobě nenesou. Odhadnout u evropského
+    // regionu zemi by znamenalo tvrdit něco o EHP bez podkladu.
     expect(regionCountry('gcp', 'europe-west15')).toBeNull();
     expect(regionCountry('aws', 'me-west-1')).toBeNull();
-    expect(regionCountry('aws', 'sa-west-1')).toBeNull();
     expect(regionCountry('azure', 'northeurope2')).toBeNull();
+  });
+
+  it('sa-west-1 UŽ doložený je — Chile', () => {
+    // TENHLE TEST TVRDIL OPAK a měl pravdu do 17. 12. 2026, kdy se země
+    // dohledala: příručka RDS vede „South America (Chile) | sa-west-1"
+    // s endpointem `rds.sa-west-1.amazonaws.com`.
+    //
+    // Nesoulad u AWS stojí za zapamatování: v hlavní tabulce regionů
+    // v General Reference `sa-west-1` není, je tam jen `sa-east-1`
+    // (São Paulo). Země je tedy zapsaná na jednom místě dokumentace,
+    // což je pořád doklad, ne odhad.
+    expect(regionCountry('aws', 'sa-west-1')).toBe('CL');
+    expect(regionCountry('aws', 'sa-east-1')).toBe('BR');
+  });
+
+  it('southeastasia3 je Malajsie, NE Singapur jako southeastasia', () => {
+    // Nejlepší důkaz, proč se v cloud-regions.js neodvozuje z názvu.
+    // Číslo na konci by svádělo číst „další region tam, co southeastasia",
+    // tedy Singapur. Seznam Microsoftu ale uvádí „Southeast Asia 3 | 3 |
+    // Malaysia West | Senai | Malaysia | southeastasia3".
+    //
+    // Odhad z názvu by vyrobil špatnou zemi, a tím i špatný závěr o EHP.
+    expect(regionCountry('azure', 'southeastasia3')).toBe('MY');
+    expect(regionCountry('azure', 'southeastasia')).toBe('SG');
+  });
+
+  it('saudiarabiaeast nese zemi v názvu a Microsoft ji potvrzuje', () => {
+    // Stejný případ jako `norwayeast` nebo `germanynorth`: poskytovatel
+    // jméno země do identifikátoru napsal sám. Seznam to potvrzuje
+    // i ve sloupci Geography — „Dammam | Saudi Arabia | saudiarabiaeast".
+    //
+    // Řádek nese značku „coming soon", takže region ještě není obecně
+    // dostupný. Na zemi to nic nemění a rozsahy pro něj Microsoft už
+    // vydává — proto se objevil ve snímku.
+    expect(regionCountry('azure', 'saudiarabiaeast')).toBe('SA');
   });
 
   it('asia-southeast3 UŽ doložený je — Bangkok', () => {
