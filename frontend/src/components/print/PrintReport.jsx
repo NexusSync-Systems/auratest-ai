@@ -1,3 +1,4 @@
+import EuWebReport from '../EuWebReport.jsx';
 import ReactMarkdown from 'react-markdown';
 import { IMPACT_TRANSLATIONS, RULE_TRANSLATIONS, TEST_TYPES } from '../../constants/testTypes.js';
 import { complianceBadgeClass, complianceLabel, obligationLabel, pqcLabel, odolnostLabel, odolnostBadgeClass, ekoTridaLabel, ekoTridaBadgeClass, ekoHodnoty, ekoPuvod, popisUmisteni, headerStateLabel } from '../../lib/compliance.js';
@@ -194,6 +195,7 @@ function behAgenta(session, isRunning) {
 }
 
 export default function PrintReport({
+  euWebResult,
   chaosResult,
   user,
   agentUrl,
@@ -216,7 +218,7 @@ export default function PrintReport({
   return (
     <div className="print-only">
       <div className="print-header">
-        <h1>AuraGuard</h1>
+        <h1>NexusSync Web Assurance</h1>
         <h2>Executive QA & Compliance Report</h2>
         <p>Vygenerováno: {new Date().toLocaleString('cs-CZ')}</p>
       </div>
@@ -298,6 +300,18 @@ export default function PrintReport({
           obrazovce a do PDF se nedostaly. Dokument nadepsaný „Compliance
           Report" tak o zjištěném problému mlčel a čtenář z něj vyvodil,
           že se nic nenašlo. */}
+      {euWebResult && <EuWebReport result={euWebResult} />}
+      {!euWebResult && activeSession?.kind === 'compliance-scan' && (
+        <section className="print-section">
+          <h3>{activeSession.goal}</h3>
+          <ul>
+            {activeSession.checks?.map((check) => (
+              <li key={check.key}><strong>{check.label}</strong><p>{check.rationale}</p></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {(jeAgentniBeh(activeSession) || isRunning) && (() => {
         const stav = behAgenta(activeSession, isRunning);
         return (

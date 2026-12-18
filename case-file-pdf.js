@@ -115,7 +115,7 @@ export async function renderCaseFilePdf(html, { onBlocked } = {}) {
       footerTemplate:
         '<div style="width:100%;font-size:8pt;color:#777;padding:0 16mm;' +
         'display:flex;justify-content:space-between;">' +
-        '<span>AuraGuard — spis auditů</span>' +
+        '<span>NexusSync Web Assurance — spis auditů</span>' +
         '<span>strana <span class="pageNumber"></span> / <span class="totalPages"></span></span>' +
         '</div>',
     });

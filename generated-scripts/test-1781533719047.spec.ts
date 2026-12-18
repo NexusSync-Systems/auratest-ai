@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('Autonomously generated AI test', async ({ page }) => {
-  await page.goto('file:///Users/zdenekdias/.gemini/antigravity/scratch/auratest-ai/test-sites/prod.html');
+  await page.goto('file:///Users/zdenekdias/Projects/auratest-ai/test-sites/prod.html');
 
   // Step 1: První krok je zjistit, zda se na stránce nachází další tlačítka a jak fungují. Zde vidím tlačítko 'Odeslat data' a jeho vlastnosti.
   await page.click('[data-qa-id="3"]');

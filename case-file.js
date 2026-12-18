@@ -715,7 +715,7 @@ ${
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<title>Spis auditů — AuraGuard</title>
+<title>Spis auditů — NexusSync Web Assurance</title>
 <style>
   /* Okraje řídí OKRAJE_SPISU v case-file-pdf.js, ne tady. Playwright
      posílá Chromiu explicitní okraje z page.pdf() a preferCSSPageSize
@@ -871,7 +871,7 @@ ${
   }
 
   <footer>
-    AuraGuard — doklad o provedených měřeních, nikoli právní posouzení shody.
+    NexusSync Web Assurance — doklad o provedených měřeních, nikoli právní posouzení shody.
     Strojově čitelnou podobu tohoto spisu lze získat ve formátu JSON.<br>
     Otisk spisu (SHA-256): <span class="mono">${escapeHtml(caseFile.selfDigest)}</span> —
     tímtéž otiskem se ověří, že strojově čitelná podoba nese stejný obsah.

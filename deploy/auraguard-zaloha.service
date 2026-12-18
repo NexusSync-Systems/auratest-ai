@@ -1,5 +1,5 @@
 [Unit]
-Description=AuraGuard — záloha neměnného řetězu důkazů
+Description=NexusSync Web Assurance — záloha neměnného řetězu důkazů
 Documentation=file:///home/nexus/auratest-ai/deploy/README.md
 After=docker.service
 

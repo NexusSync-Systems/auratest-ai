@@ -313,7 +313,7 @@ describe('fetchPripnute', () => {
    * polovina řídící zásady: nález na webu, který je v pořádku.
    */
   test('gzip se rozbalí, ne že se text hledá v binárních datech', async () => {
-    const telo = zlib.gzipSync(Buffer.from('<html>Vítejte na AuraGuard</html>', 'utf8'));
+    const telo = zlib.gzipSync(Buffer.from('<html>Vítejte na NexusSync Web Assurance</html>', 'utf8'));
     const { srv, port } = await server((_req, res) => {
       res.writeHead(200, { 'content-encoding': 'gzip', 'content-type': 'text/html' });
       res.end(telo);
@@ -322,7 +322,7 @@ describe('fetchPripnute', () => {
       const res = await fetchPripnute({
         url: `http://a.example:${port}/`, hostname: 'a.example', port, address: '127.0.0.1',
       });
-      expect(await res.text()).toBe('<html>Vítejte na AuraGuard</html>');
+      expect(await res.text()).toBe('<html>Vítejte na NexusSync Web Assurance</html>');
     } finally {
       await zavri(srv);
     }

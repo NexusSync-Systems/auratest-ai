@@ -1,5 +1,5 @@
 [Unit]
-Description=Týdenní obnova snímku IP rozsahů AuraGuard
+Description=Týdenní obnova snímku IP rozsahů NexusSync Web Assurance
 
 [Timer]
 # V neděli ve 4:15. Poskytovatelé vydávají průběžně (Azure týdenní

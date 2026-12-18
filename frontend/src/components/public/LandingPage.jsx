@@ -1,4 +1,5 @@
 import { Shield, Activity, Globe, FileText, Lock, AlertTriangle } from 'lucide-react';
+import { EU_TEST_TYPES, isTestAvailable } from '../../constants/testTypes.js';
 
 /**
  * Veřejná úvodní stránka.
@@ -52,6 +53,12 @@ const REGULATIONS = [
       'geolokace serverů, s výhradou u anycast CDN, kde geolokace nevypovídá ' +
       'o tom, kde data leží.',
   },
+  {
+    icon: Activity,
+    name: 'Odolnost webu při výpadcích (DORA)',
+    ref: 'nařízení EU 2022/2554',
+    what: 'Sleduje reakci webového rozhraní na zpomalení sítě a nedostupnost požadavků při simulovaném běhu.',
+  },
 ];
 
 const LIMITS = [
@@ -61,15 +68,15 @@ const LIMITS = [
   'Verze knihovny zjištěná z bundlu je odhad z otisku. Bez ní se do databáze zranitelností nedotazujeme a knihovna zůstane neověřená.',
 ];
 
-export default function LandingPage({ onLogin, onSample }) {
+export default function LandingPage({ onLogin, onSample, capabilities }) {
   return (
     <div className="public-page">
       <header className="public-hero">
         <div className="public-logo">
           <Shield size={28} />
-          <span>AuraGuard</span>
+          <span>NexusSync Web Assurance</span>
         </div>
-        <h1>Compliance audit webových aplikací podle předpisů EU</h1>
+        <h1>Automatizované testování webů a kontroly vybraných požadavků EU</h1>
         <p className="public-lead">
           Automatický sken, který měří to, co se změřit dá — a u zbytku to řekne
           nahlas místo aby si domýšlel závěr.
@@ -94,6 +101,18 @@ export default function LandingPage({ onLogin, onSample }) {
               </h3>
               <p className="public-card-ref">{ref}</p>
               <p>{what}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="public-section">
+        <h2>Kontroly obsahu a dostupnosti webu</h2>
+        <div className="public-grid">
+          {EU_TEST_TYPES.filter((test) => isTestAvailable(test, capabilities)).map(({ id, label, desc }) => (
+            <article key={id} className="public-card">
+              <h3>{label}</h3>
+              <p>{desc}</p>
             </article>
           ))}
         </div>
@@ -133,7 +152,7 @@ export default function LandingPage({ onLogin, onSample }) {
 
       <footer className="public-footer">
         <p>
-          AuraGuard — nástroj pro QA a compliance audit. Výstupy jsou podklad
+          NexusSync Web Assurance — nástroj pro QA a compliance audit. Výstupy jsou podklad
           pro posouzení, ne právní stanovisko.
         </p>
       </footer>

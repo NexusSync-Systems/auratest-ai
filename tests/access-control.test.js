@@ -1,4 +1,4 @@
-import { isEmailAllowed, accessConfig, accessWarnings } from '../access-control.js';
+import { isEmailAllowed, isTokenEmailAllowed, accessConfig, accessWarnings } from '../access-control.js';
 
 /**
  * Kdo smí nástroj používat.
@@ -108,4 +108,27 @@ describe('hraniční případy', () => {
     expect(warnings.join(' ')).toMatch(/firma\.cz/);
     expect(warnings.join(' ')).not.toMatch(/POZOR/);
   });
+});
+
+test('Gmail domain access requires a verified address and preserves explicit access', () => {
+  const config = env({ ALLOWED_EMAILS: 'member@example.com', ALLOWED_EMAIL_DOMAINS: 'gmail.com' });
+  expect(isTokenEmailAllowed({ email: 'pilot@gmail.com', email_verified: true }, config).allowed).toBe(true);
+  expect(isTokenEmailAllowed({ email: 'pilot@gmail.com' }, config).allowed).toBe(false);
+  expect(isTokenEmailAllowed({ email: 'pilot@other.com', email_verified: true }, config).allowed).toBe(false);
+  expect(isTokenEmailAllowed({ email: 'member@example.com' }, config).allowed).toBe(true);
+});
+
+test('invite-only pilot ignores domains and requires a verified invited address', () => {
+  const config = env({
+    PILOT_INVITES_ONLY: 'true',
+    ALLOWED_EMAILS: 'client@company.example',
+    ALLOWED_EMAIL_DOMAINS: 'gmail.com',
+  });
+  expect(isTokenEmailAllowed({ email: 'new@gmail.com', email_verified: true }, config))
+    .toMatchObject({ allowed: false, code: 'INVITATION_REQUIRED' });
+  expect(isTokenEmailAllowed({ email: 'client@company.example', email_verified: false }, config))
+    .toMatchObject({ allowed: false, code: 'EMAIL_VERIFICATION_REQUIRED' });
+  expect(isTokenEmailAllowed({ email: 'client@company.example', email_verified: true }, config).allowed).toBe(true);
+  expect(isTokenEmailAllowed({ email: 'new@gmail.com', email_verified: true }, env({ PILOT_INVITES_ONLY: 'true' })).allowed)
+    .toBe(false);
 });

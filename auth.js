@@ -1,5 +1,5 @@
 import { auth } from './db.js';
-import { isEmailAllowed } from './access-control.js';
+import { isTokenEmailAllowed } from './access-control.js';
 
 export async function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
@@ -17,16 +17,14 @@ export async function authenticateToken(req, res, next) {
     // Registrace ve Firebase je otevřená, takže kdokoli si vyrobí platný
     // token sám. Kontrola musí být tady, na serveru — schovat tlačítko ve
     // frontendu nestačí, endpointy jdou volat přímo.
-    const access = isEmailAllowed(decodedToken.email);
+    const access = isTokenEmailAllowed(decodedToken);
     if (!access.allowed) {
-      // Do logu adresa patří (provozovatel má vědět, kdo se pokusil),
-      // do odpovědi ne víc, než uživatel potřebuje.
-      console.warn(
-        `Odepřen přístup: ${decodedToken.email || '(bez adresy)'} — ${access.reason}`
-      );
+      console.warn(`Odepřen přístup: ${access.reason}`);
       return res.status(403).json({
-        error:
-          'Tento účet nemá přístup k této instalaci. Požádejte správce o zařazení.',
+        code: access.code || 'INVITATION_REQUIRED',
+        error: access.code === 'EMAIL_VERIFICATION_REQUIRED'
+          ? 'Před vstupem ověřte e-mailovou adresu.'
+          : 'Tento účet nemá přístup k této instalaci. Požádejte správce o pozvánku.',
       });
     }
 

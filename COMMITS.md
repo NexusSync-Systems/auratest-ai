@@ -3,7 +3,7 @@
 Všechny příkazy níž spouštějte z kořene projektu:
 
 ```bash
-cd /Users/zdenekdias/.gemini/antigravity/scratch/auratest-ai
+cd /Users/zdenekdias/Projects/auratest-ai
 ```
 
 Git commit ze sandboxu nešel (mount nepovoluje mazání v `.git`, zůstal tam
@@ -564,7 +564,7 @@ EOF
   **Proto ho pusťte před nasazením:**
 
   ```bash
-  cd /Users/zdenekdias/.gemini/antigravity/scratch/auratest-ai
+  cd /Users/zdenekdias/Projects/auratest-ai
 
   # jednorázově, pokud ještě nejsou stažené prohlížeče
   npx playwright install chromium
@@ -627,3 +627,31 @@ funkce vypne, místo aby zůstala otevřená:
 | `TRANSLATION_AUDIT_MAX_TEXTS` | strop textů na běh | 150 |
 | `TRANSLATION_AUDIT_CONCURRENCY` | souběh LLM dotazů | 4 |
 | `AURAGUARD_ROOT` | vynucení kořene projektu | hledá se package.json |
+
+---
+
+## Commit 9 — sandbox E2B pro přehrání vygenerovaných testů
+
+Nové soubory a jedna úprava `.env.example`. Ostatní necommitnuté změny
+v repu (PLAN.md, generated-scripts/, scripts/commit-pqc-sbom.sh …)
+tenhle commit **nezahrnuje**.
+
+```bash
+cd /Users/zdenekdias/Projects/auratest-ai
+rm -f .git/HEAD.lock .git/index.lock
+npx jest tests/sandbox.test.js
+git add sandbox.js sandbox-overeni.js scripts/sandbox-overeni.mjs tests/sandbox.test.js docs/SANDBOX-E2B.md .env.example
+git commit -F- <<'MSG'
+Vygenerované Playwright testy šlo spustit jen na stroji uživatele
+
+Přidán modul sandbox.js (E2B, microVM Firecracker) a přehrání
+vygenerovaného .spec.ts mimo server (sandbox-overeni.js,
+scripts/sandbox-overeni.mjs). Bez sandboxu se nic nespouští lokálně,
+výsledek je neprůkazné. Do sandboxu nejde process.env, klíč se maskuje,
+neveřejný cíl se odmítne. Výchozí SANDBOX_PROVIDER=off.
+Postup zprovoznění v docs/SANDBOX-E2B.md.
+MSG
+```
+
+Balíček `e2b` se instaluje zvlášť (`npm install e2b`) a commituje
+s `package.json` + `package-lock.json`, až ho budete chtít v CI.

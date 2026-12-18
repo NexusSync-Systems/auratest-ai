@@ -1,4 +1,4 @@
-# AuraGuard 🛡️ (dříve AuraTest AI)
+# NexusSync Web Assurance (dříve AuraGuard a AuraTest AI)
 
 > **Stav: 🟢 Aktivní vývoj — růstová linie**
 >
@@ -13,7 +13,7 @@
 >
 > Druhý modul v pořadí: **AI Act registr** (plná použitelnost 2. 8. 2026).
 
-AuraGuard je nástroj pro **Compliance-as-a-Code** a automatizované QA testování.
+NexusSync Web Assurance je nástroj pro **Compliance-as-a-Code** a automatizované QA testování.
 Kombinuje LLM, Playwright a statické analyzátory a sbírá technické důkazy
 o webové aplikaci před nasazením (CI/CD) i po něm.
 
@@ -149,7 +149,7 @@ Slouží k provoznímu hlídání. Funguje bez těžkopádného Playwrightu, aby
 
 ---
 
-## 💻 Integrace do CI/CD (AuraGuard CLI)
+## 💻 Integrace do CI/CD (NexusSync Web Assurance CLI)
 
 Aplikace poskytuje vlastní bashový/CMD nástroj, kterým zablokujete pipeline v případě nesplnění legislativy.
 

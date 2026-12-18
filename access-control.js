@@ -34,8 +34,9 @@ export function accessConfig(env = process.env) {
   const emails = parseList(env.ALLOWED_EMAILS);
   // Doména se píše bez zavináče (`firma.cz`), ale kdyby ho tam někdo dal,
   // nemá to selhat tiše.
-  const domains = parseList(env.ALLOWED_EMAIL_DOMAINS).map((d) => d.replace(/^@/, ''));
-  return { emails, domains, restricted: emails.length > 0 || domains.length > 0 };
+  const invitesOnly = env.PILOT_INVITES_ONLY === 'true';
+  const domains = invitesOnly ? [] : parseList(env.ALLOWED_EMAIL_DOMAINS).map((d) => d.replace(/^@/, ''));
+  return { emails, domains, restricted: invitesOnly || emails.length > 0 || domains.length > 0 };
 }
 
 /**
@@ -66,6 +67,23 @@ export function isEmailAllowed(email, env = process.env) {
     allowed: false,
     reason: 'Tato e-mailová adresa nemá přístup k této instalaci.',
   };
+}
+
+export function isTokenEmailAllowed(token, env = process.env) {
+  const access = isEmailAllowed(token.email, env);
+  const email = String(token.email || '').trim().toLowerCase();
+  const { emails, domains } = accessConfig(env);
+  if (env.PILOT_INVITES_ONLY === 'true') {
+    if (!access.allowed) return { ...access, code: 'INVITATION_REQUIRED' };
+    if (token.email_verified !== true) {
+      return { allowed: false, code: 'EMAIL_VERIFICATION_REQUIRED', reason: 'E-mailová adresa musí být ověřená.' };
+    }
+  }
+  if (access.allowed && email.endsWith('@gmail.com') && domains.includes('gmail.com')
+      && !emails.includes(email) && token.email_verified !== true) {
+    return { allowed: false, code: 'EMAIL_VERIFICATION_REQUIRED', reason: 'E-mailová adresa musí být ověřená.' };
+  }
+  return access;
 }
 
 /**

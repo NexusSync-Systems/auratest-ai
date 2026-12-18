@@ -38,6 +38,7 @@ COPY . .
 # Nejde o tajemství — web config Firebase je veřejný z principu a chrání ho
 # Firestore rules, ne utajení. Jde o to, aby bylo z konfigurace vidět, k jakému
 # projektu se instalace váže.
+ARG VITE_GOOGLE_SIGN_IN
 ARG VITE_FIREBASE_PROJECT_ID
 ARG VITE_FIREBASE_API_KEY
 ARG VITE_FIREBASE_AUTH_DOMAIN
@@ -77,14 +78,14 @@ ARG BUILD_TIME
 ENV GIT_COMMIT=$GIT_COMMIT
 ENV BUILD_TIME=$BUILD_TIME
 
-COPY package.json package-lock.json* ./
+COPY --chown=ubuntu:ubuntu package.json package-lock.json* ./
 RUN npm ci --omit=dev
 
 # Aplikační kód a hotový build frontendu
-COPY --from=builder /app/frontend/dist ./frontend/dist
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/bin ./bin
-COPY --from=builder /app/*.js ./
+COPY --chown=ubuntu:ubuntu --from=builder /app/frontend/dist ./frontend/dist
+COPY --chown=ubuntu:ubuntu --from=builder /app/public ./public
+COPY --chown=ubuntu:ubuntu --from=builder /app/bin ./bin
+COPY --chown=ubuntu:ubuntu --from=builder /app/*.js ./
 # Provozní skripty běží PROTI NASAZENÉ instalaci, takže musí být uvnitř
 # image — jinak jsou příkazy v deploy/README.md slib, který skončí
 # „Cannot find module".
@@ -100,7 +101,7 @@ COPY --from=builder /app/*.js ./
 # Tohle jsou jediné způsoby, jak po nasazení ověřit věci, které jednotkové
 # testy ověřit nedokážou: PQC sondu proti skutečnému serveru a SBOM
 # z živých bundlů.
-COPY --from=builder /app/scripts/*.mjs ./scripts/
+COPY --chown=ubuntu:ubuntu --from=builder /app/scripts/*.mjs ./scripts/
 
 # Snímek IP rozsahů poskytovatelů cloudu.
 #
@@ -109,7 +110,7 @@ COPY --from=builder /app/scripts/*.mjs ./scripts/
 # vyjde trvale neprůkazně. `COPY` se nesmí rozbít, když soubor chybí,
 # proto se kopíruje celý adresář; prázdný adresář je legitimní stav
 # čerstvě naklonovaného repozitáře.
-COPY --from=builder /app/data ./data
+COPY --chown=ubuntu:ubuntu --from=builder /app/data ./data
 
 # Verzi Node si tenhle image nediktuje sám — přebírá ji z base image
 # Playwrightu (`ARG NODE_VERSION=24`). Při povýšení Playwrightu se tedy může
@@ -121,13 +122,13 @@ COPY --from=builder /app/data ./data
 # začaly vracet „neprůkazné" bez zjevné příčiny. Radši ať spadne build.
 RUN node scripts/check-runtime.mjs
 
-# Adresáře pro artefakty musí patřit neprivilegovanému uživateli.
-RUN mkdir -p screenshots videos generated-scripts ledger \
-    && chown -R pwuser:pwuser /app
+# Bind mounty existujících instalací včetně klíče Firebase vlastní UID 1000.
+# Obraz Playwright Noble ho přiřazuje uživateli ubuntu.
+RUN chown ubuntu:ubuntu /app \
+    && install -d -o ubuntu -g ubuntu screenshots videos generated-scripts ledger
 
-# Base image má připraveného neprivilegovaného uživatele, ale kontejner dosud
-# běžel jako root — mimo jiné to vyrábělo root-owned soubory v bind mountech.
-USER pwuser
+ENV HOME=/home/ubuntu
+USER ubuntu
 
 EXPOSE 3001
 

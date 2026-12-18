@@ -1,4 +1,4 @@
-# Plán nasazení AuraGuard
+# Plán nasazení NexusSync Web Assurance
 
 **Zadání:** soukromá ukázka / pilot, LLM zatím vypnutý (jen compliance skenery
 a agent v režimu monkey), hlavní běh na Oracle Cloud VM, Cloud Run jako záloha.
@@ -7,7 +7,7 @@ a agent v režimu monkey), hlavní běh na Oracle Cloud VM, Cloud Run jako zálo
 
 ## Proč zrovna tahle kombinace
 
-AuraGuard není běžná webová aplikace. Tři vlastnosti určují, kde může běžet:
+NexusSync Web Assurance není běžná webová aplikace. Tři vlastnosti určují, kde může běžet:
 
 | Požadavek | Odkud plyne | Důsledek |
 |---|---|---|

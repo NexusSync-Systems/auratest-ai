@@ -1,3 +1,6 @@
+import NewsletterEmlCheck from './components/NewsletterEmlCheck.jsx';
+import EuWebReport from './components/EuWebReport.jsx';
+import { reportFilename, reportHostname } from '../../report-filename.js';
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
@@ -24,8 +27,8 @@ import {
   Wrench,
   History as HistoryIcon,
 } from 'lucide-react';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
-import { doc, setDoc, getDoc, collection, addDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { firebaseAuth, firebaseDb } from './lib/firebase.js';
 import { formatRedactedText, getDomain } from './lib/format.jsx';
 import { complianceColor, complianceLabel, obligationColor, obligationLabel, pqcColor, pqcLabel, ekoTridaLabel, ekoTridaColor, ekoHodnoty, ekoPuvod, popisUmisteni, headerStateLabel } from './lib/compliance.js';
@@ -53,7 +56,7 @@ import { authErrorMessage } from './lib/auth-errors.js';
 const SampleReport = lazyWithReload(() => import('./components/public/SampleReport.jsx'), 'sample-report');
 const PrintReport = lazyWithReload(() => import('./components/print/PrintReport.jsx'), 'print-report');
 import {
-  TEST_TYPES, IMPACT_COLORS, IMPACT_TRANSLATIONS, RULE_TRANSLATIONS,
+  TEST_TYPES, EU_TEST_TYPES, isTestAvailable, IMPACT_COLORS, IMPACT_TRANSLATIONS, RULE_TRANSLATIONS,
 } from './constants/testTypes.js';
 
 /**
@@ -70,6 +73,22 @@ const VYHRADA_POKRYTI = {
   vycerpano: 'Bez nálezu, ale na stránce nebylo co ovládat — agent neprovedl žádnou akci.',
 };
 
+function printReport(url, type, timestamp) {
+  const title = document.title;
+  const reportType = { all_in_one: 'komplexni', http_page: 'dostupnost', http_form: 'formular' }[type] || type;
+  const label = !reportType || reportType === 'agent' ? 'sken' : `sken-${reportType.replace(/^eu-/, '')}`;
+  document.title = reportFilename(reportHostname(url), label, timestamp);
+  const restore = () => { document.title = title; };
+  window.addEventListener('afterprint', restore, { once: true });
+  try {
+    window.print();
+  } catch (error) {
+    window.removeEventListener('afterprint', restore);
+    restore();
+    throw error;
+  }
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   // Tři stavy, ne dva: `null` = Firebase ještě neodpověděl.
@@ -81,8 +100,14 @@ export default function App() {
   const [selectedTestType, setSelectedTestType] = useState('agent');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [authPasswordConfirmation, setAuthPasswordConfirmation] = useState('');
+  const [authPasswordMismatch, setAuthPasswordMismatch] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authGate, setAuthGate] = useState(null);
+  const [authAttempt, setAuthAttempt] = useState(0);
+  const [authPending, setAuthPending] = useState(false);
 
   // Profile State
   const [profileName, setProfileName] = useState('');
@@ -90,7 +115,7 @@ export default function App() {
   const [profileSlackWebhook, setProfileSlackWebhook] = useState('');
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // AuraGuard Projects State
+  // NexusSync Web Assurance Projects State
   const [projects, setProjects] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [projectName, setProjectName] = useState('');
@@ -104,6 +129,10 @@ export default function App() {
   // a přihlášený na úvodní stránce.
   const [activeTab, setActiveTab] = useRoutedTab(authState);
   const [sessions, setSessions] = useState([]);
+  const [historyError, setHistoryError] = useState(false);
+  const [euWebLoading, setEuWebLoading] = useState(false);
+  const [euWebResult, setEuWebResult] = useState(null);
+  const auditReportTarget = useRef(null);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [activeSession, setActiveSession] = useState(null);
   // Vynucené znovunačtení detailu session, i když se `selectedSessionId`
@@ -160,9 +189,9 @@ export default function App() {
   
   // Active screenshot view tab
   const [inspectTab, setInspectTab] = useState('console'); // 'console', 'bugs'
-  const [monitorTab, setMonitorTab] = useState('summary'); // 'summary' (bugs), 'monitoring' (AuraGuard)
+  const [monitorTab, setMonitorTab] = useState('summary'); // 'summary' (bugs), 'monitoring' (NexusSync Web Assurance)
 
-  // AuraGuard Hub State
+  // NexusSync Web Assurance Hub State
   const [monitors, setMonitors] = useState([]);
   const [auraguardEvents, setAuraGuardEvents] = useState([]);
   const [activeAuraGuardProjectFilter, setActiveAuraGuardProjectFilter] = useState('all');
@@ -248,11 +277,12 @@ export default function App() {
   const fetchSessions = async () => {
     try {
       const res = await authFetch('/api/sessions');
-      if (res.ok) {
-        const data = await res.json();
-        setSessions(prev => (JSON.stringify(prev) === JSON.stringify(data)) ? prev : data);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setHistoryError(false);
+      setSessions(prev => (JSON.stringify(prev) === JSON.stringify(data)) ? prev : data);
     } catch (e) {
+      setHistoryError(true);
       console.error('Nepodařilo se stáhnout relace:', e);
     }
   };
@@ -289,6 +319,7 @@ export default function App() {
 
   
   const clearAllResults = () => {
+    setEuWebResult(null);
     setA11yResult(null);
     setNis2Result(null);
     setGreenResult(null);
@@ -550,8 +581,8 @@ export default function App() {
     const nalezy = Array.isArray(zaznam?.bugs) ? zaznam.bugs.length : null;
     // Počet se uvádí jen tehdy, když ho záznam opravdu nese.
     const veta = nalezy === null
-      ? `AuraGuard: běh pro *${adresa}* — počet nálezů záznam neuvádí.`
-      : `AuraGuard dokončil běh pro *${adresa}*: ${nalezy} ${nalezy === 1 ? 'nález' : (nalezy < 5 ? 'nálezy' : 'nálezů')}.`;
+      ? `NexusSync Web Assurance: běh pro *${adresa}* — počet nálezů záznam neuvádí.`
+      : `NexusSync Web Assurance dokončil běh pro *${adresa}*: ${nalezy} ${nalezy === 1 ? 'nález' : (nalezy < 5 ? 'nálezy' : 'nálezů')}.`;
     try {
       const response = await authFetch('/api/notify/slack', {
         method: 'POST',
@@ -580,7 +611,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           webhookUrl: profileSlackWebhook,
-          text: `AuraGuard dokončil audit pro *${agentUrl}*.\nPodívejte se do aplikace pro detailní výsledky!`
+          text: `NexusSync Web Assurance dokončil audit pro *${agentUrl}*.\nPodívejte se do aplikace pro detailní výsledky!`
         })
       });
       const data = await response.json().catch(() => ({}));
@@ -655,18 +686,6 @@ export default function App() {
         ],
         limit
       );
-
-      if (user) {
-        try {
-          await addDoc(collection(firebaseDb, 'users', user.uid, 'history'), {
-            type: 'all_in_one',
-            url: agentUrl,
-            timestamp: new Date().toISOString(),
-          });
-        } catch (e) {
-          console.error("Nepodařilo se uložit historii testu:", e);
-        }
-      }
     } catch (e) {
       console.error("Komplexní audit selhal:", e);
     } finally {
@@ -789,20 +808,70 @@ export default function App() {
 
   const handleAuth = async (e) => {
     e.preventDefault();
-    setAuthError('');
-    try {
-      if (authMode === 'login') {
-        await signInWithEmailAndPassword(firebaseAuth, authEmail, authPassword);
+    if (authMode === 'register' && authPassword !== authPasswordConfirmation) {
+      setAuthError('');
+      setAuthPasswordMismatch(true);
+      return;
+    }
+    await runAuth(async () => {
+      firebaseAuth.languageCode = 'cs';
+      const actionSettings = { url: new URL('/prihlaseni', window.location.origin).href };
+      if (authMode === 'reset') {
+        try {
+          await sendPasswordResetEmail(firebaseAuth, authEmail.trim(), actionSettings);
+        } catch (error) {
+          if (error.code !== 'auth/user-not-found') throw error;
+        }
+        setAuthNotice('Pokud k adrese existuje účet, přijde odkaz pro obnovu hesla.');
+      } else if (authMode === 'login') {
+        await signInWithEmailAndPassword(firebaseAuth, authEmail.trim(), authPassword);
       } else {
-        await createUserWithEmailAndPassword(firebaseAuth, authEmail, authPassword);
+        const { user: created } = await createUserWithEmailAndPassword(firebaseAuth, authEmail.trim(), authPassword);
+        const response = await authFetch('/api/auth/access');
+        const access = await response.json();
+        if (response.ok || access.code === 'EMAIL_VERIFICATION_REQUIRED') {
+          await sendEmailVerification(created, actionSettings);
+          setAuthNotice('Ověřovací e-mail byl odeslán.');
+        }
       }
+    });
+  };
+
+  function retryPilotAccess() {
+    return runAuth(async () => {
+      const current = firebaseAuth.currentUser;
+      if (!current) return;
+      await current.reload();
+      await current.getIdToken(true);
+      setAuthAttempt((attempt) => attempt + 1);
+    });
+  }
+
+  function resendPilotVerification() {
+    return runAuth(async () => {
+      const current = firebaseAuth.currentUser;
+      if (!current) return;
+      firebaseAuth.languageCode = 'cs';
+      await sendEmailVerification(current, { url: new URL('/prihlaseni', window.location.origin).href });
+      setAuthNotice('Ověřovací e-mail byl odeslán.');
+    });
+  }
+
+  const handleGoogleAuth = () => runAuth(() =>
+    signInWithPopup(firebaseAuth, new GoogleAuthProvider())
+  );
+
+  const runAuth = async (authenticate) => {
+    if (authPending) return;
+    setAuthError('');
+    setAuthNotice('');
+    setAuthPending(true);
+    try {
+      await authenticate();
     } catch (err) {
-      console.error(err);
-      // Překlad je v `lib/auth-errors.js`: neošetřené kódy sem dřív padaly
-      // jako `Firebase: Error (auth/network-request-failed)`, což uživateli
-      // neřekne nic a vývojáře pošle hledat výpadek sítě místo chyby
-      // v Content-Security-Policy.
       setAuthError(authErrorMessage(err));
+    } finally {
+      setAuthPending(false);
     }
   };
 
@@ -826,8 +895,36 @@ export default function App() {
   }, [user, sessions]);
 
   useEffect(() => {
+    let active = true;
+    let generation = 0;
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (currentUser) => {
+      const attempt = ++generation;
+      const isCurrent = () => active && attempt === generation;
       if (currentUser) {
+        try {
+          const token = await currentUser.getIdToken();
+          const response = await fetch('/api/auth/access', { headers: { Authorization: `Bearer ${token}` } });
+          if (!isCurrent()) return;
+          if (!response.ok) {
+            const access = await response.json();
+            if (!isCurrent()) return;
+            setUser(null);
+            setAuthGate({
+              code: access.code,
+              message: access.code === 'EMAIL_VERIFICATION_REQUIRED'
+                ? 'Otevři ověřovací e-mail a pak potvrď, že je adresa ověřená.'
+                : access.error || 'Přístup se nepodařilo ověřit.',
+            });
+            return;
+          }
+        } catch {
+          if (isCurrent()) {
+            setUser(null);
+            setAuthGate({ message: 'Přístup se nepodařilo ověřit. Zkus to znovu.' });
+          }
+          return;
+        }
+        setAuthGate(null);
         setUser(currentUser);
         setAuthState(true);
 
@@ -857,6 +954,7 @@ export default function App() {
         // Token jde v query — WebSocket API v prohlížeči neumí vlastní hlavičky.
         const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
         const wsToken = await currentUser.getIdToken();
+        if (!isCurrent()) return;
         const wsUrl = `${protocol}://${window.location.host}/ws?sessionId=global_auraguard&token=${encodeURIComponent(wsToken)}`;
         const ws = new WebSocket(wsUrl);
 
@@ -884,6 +982,7 @@ export default function App() {
 
         wsRef.current = ws;
       } else {
+        setAuthGate(null);
         setUser(null);
         setAuthState(false);
         setSessions([]);
@@ -897,13 +996,14 @@ export default function App() {
     // Bez cleanupu zůstávalo spojení otevřené i po unmountu; v React.StrictMode
     // se efekt v dev módu spustí dvakrát → dvě spojení a duplicitní eventy.
     return () => {
+      active = false;
       unsubscribe();
       wsRef.current?.close();
       wsRef.current = null;
       sessionWsRef.current?.close();
       sessionWsRef.current = null;
     };
-  }, []);
+  }, [authAttempt]);
 
   // Fetch full details when selecting a session
   //
@@ -1018,6 +1118,32 @@ export default function App() {
       setAgentUrl(sSchematem);
       // Stav se projeví až po překreslení, takže se test spustí v dalším
       // kole. Uživatel mezitím v poli uvidí, co se doopravdy změří.
+      return;
+    }
+
+    auditReportTarget.current = { url: agentUrl, type: selectedTestType, timestamp: new Date().toISOString() };
+
+    if (EU_TEST_TYPES.some(({ id }) => id === selectedTestType)) {
+      clearAllResults();
+      setActiveSession(null);
+      setEuWebLoading(true);
+      try {
+        const response = await authFetch(`/api/auraguard/${selectedTestType}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: agentUrl }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+        setEuWebResult({ ...result, slug: selectedTestType });
+        if (result.record?.saved === false) {
+          reportAuditError('Sken proběhl, ale jeho záznam se nepodařilo uložit do historie.');
+        }
+      } catch (err) {
+        reportAuditError(err.message);
+      } finally {
+        setEuWebLoading(false);
+      }
       return;
     }
 
@@ -1139,7 +1265,7 @@ export default function App() {
       // Tisk až po překreslení — jinak by prohlížeč sáhl po dokumentu,
       // který ještě nese předchozí stav.
       await new Promise((r) => setTimeout(r, 300));
-      window.print();
+      printReport(data.url, data.auditSlug, data.timestamp);
     } catch (err) {
       alert(`Záznam se nepodařilo připravit k tisku: ${err.message}`);
     }
@@ -1262,12 +1388,13 @@ export default function App() {
             nadpis. Jako h2 by stránka neměla žádný h1 a porušovala
             `page-has-heading-one` — pravidlo, které sama vytýká cizím webům. */}
         <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: 0, fontSize: '1.5rem', color: 'white', fontWeight: 'bold' }}>
-          <Layers color="var(--accent)" size={24} /> Přihlášení
+          <Layers color="var(--accent)" size={24} /> {authMode === 'reset' ? 'Obnova hesla' : 'Přihlášení'}
         </h1>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-          {authMode === 'login' ? 'Tato sekce vyžaduje přihlášení.' : 'Zaregistrujte si nový účet.'}
+          {authMode === 'login' ? 'Přihlas se adresou, na kterou máš pozvánku.' : authMode === 'reset' ? 'Zadej e-mail ke svému účtu.' : 'K registraci použij adresu z pozvánky.'}
         </p>
 
+        {authNotice && <p role="status">{authNotice}</p>}
         {authError && (
           <div role="alert" style={{ background: 'rgba(239,68,68,0.15)', color: '#ef4444', padding: '10px', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', border: '1px solid rgba(239,68,68,0.2)' }}>
             {authError}
@@ -1287,28 +1414,60 @@ export default function App() {
           />
         </div>
 
+        {authMode !== 'reset' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <label htmlFor="auth-password" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Heslo</label>
           <input 
             id="auth-password"
             type="password" 
             value={authPassword} 
-            onChange={(e) => setAuthPassword(e.target.value)} 
+            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+            onChange={(e) => { setAuthPassword(e.target.value); setAuthPasswordMismatch(false); }}
             placeholder="••••••••" 
             required 
             style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-sm)', color: 'white', fontSize: '0.9rem' }}
           />
         </div>
+        )}
 
-        <button type="submit" className="btn btn-primary" style={{ padding: '10px', fontWeight: 'bold', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          {authMode === 'login' ? 'Přihlásit se' : 'Zaregistrovat se'}
+        {authMode === 'register' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <label htmlFor="auth-password-confirmation" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Potvrdit heslo</label>
+            <input
+              id="auth-password-confirmation"
+              type="password"
+              autoComplete="new-password"
+              value={authPasswordConfirmation}
+              onChange={(e) => { setAuthPasswordConfirmation(e.target.value); setAuthPasswordMismatch(false); }}
+              aria-invalid={authPasswordMismatch || undefined}
+              aria-describedby={authPasswordMismatch ? 'auth-password-mismatch' : undefined}
+              required
+              style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-sm)', color: 'white', fontSize: '0.9rem' }}
+            />
+            {authPasswordMismatch && <span id="auth-password-mismatch" role="alert">Hesla se neshodují.</span>}
+          </div>
+        )}
+
+        <button type="submit" disabled={authPending} className="btn btn-primary" style={{ padding: '10px', fontWeight: 'bold', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          {authMode === 'login' ? 'Přihlásit se' : authMode === 'reset' ? 'Odeslat odkaz' : 'Zaregistrovat se'}
         </button>
 
+        {authMode !== 'reset' && import.meta.env.VITE_GOOGLE_SIGN_IN === 'true' && (
+          <button type="button" disabled={authPending} className="btn btn-secondary" onClick={handleGoogleAuth}>
+            Pokračovat přes Google
+          </button>
+        )}
+
+        {authMode === 'login' && (
+          <button type="button" className="link-button" onClick={() => { setAuthMode('reset'); setAuthError(''); setAuthNotice(''); }}>
+            Zapomenuté heslo
+          </button>
+        )}
         <div style={{ textAlign: 'center', fontSize: '0.8rem', marginTop: '8px' }}>
           {authMode === 'login' ? (
             <span>Nemáte účet? <button type="button" className="link-button" onClick={() => { setAuthMode('register'); setAuthError(''); }}>Zaregistrujte se</button></span>
           ) : (
-            <span>Již máte účet? <button type="button" className="link-button" onClick={() => { setAuthMode('login'); setAuthError(''); }}>Přihlaste se</button></span>
+            <span>Již máte účet? <button type="button" className="link-button" onClick={() => { setAuthMode('login'); setAuthError(''); setAuthPasswordConfirmation(''); setAuthPasswordMismatch(false); }}>Přihlaste se</button></span>
           )}
         </div>
       </form>
@@ -1354,7 +1513,7 @@ export default function App() {
 
   // aiActLoading a chaosLoading tu dřív chyběly, takže při samostatném
   // spuštění těchto auditů se nezobrazil ani spinner.
-  const isAnyAuditLoading = a11yLoading || nis2Loading || greenLoading || craLoading
+  const isAnyAuditLoading = euWebLoading || a11yLoading || nis2Loading || greenLoading || craLoading
     || craVulnLoading || monitorPageLoading || monitorFormLoading || securityAnalysisLoading
     || cookieLoading || aiActLoading || chaosLoading;
 
@@ -1364,10 +1523,24 @@ export default function App() {
   // předpisové skeny — jejich shrnutí a sekce report umí a bez tohohle
   // by u nich tlačítko PDF v hlavičce chybělo.
   const maCoTisknout = Boolean(
-    a11yResult || nis2Result || greenResult || craResult || craVulnResult
+    euWebResult || a11yResult || nis2Result || greenResult || craResult || craVulnResult
     || cookieResult || aiActResult || chaosResult || monitorPageResult
     || monitorFormResult || securityAnalysisResult
   );
+
+  useEffect(() => {
+    if (user && activeTab === 'history' && !isAnyAuditLoading) fetchSessions();
+  }, [user, activeTab, isAnyAuditLoading]);
+
+  const printCurrentReport = () => {
+    const session = maCoTisknout ? null : activeSession;
+    const audit = maCoTisknout ? auditReportTarget.current : null;
+    printReport(
+      session?.url || audit?.url || agentUrl,
+      session ? session.auditSlug : audit?.type || selectedTestType,
+      session?.timestamp || audit?.timestamp,
+    );
+  };
 
   const runState = runStatus({
     localRunning: isRunning,
@@ -1385,6 +1558,27 @@ export default function App() {
   // Bez toho problikla skořápka aplikace bez menu a s prázdnými kartami —
   // vypadalo to jako rozbitá stránka, přestože se jen obnovovala relace.
   // Veřejné obrazovky se na nic nečeká, ty přihlášení nepotřebují.
+  if (authGate) {
+    const verification = authGate.code === 'EMAIL_VERIFICATION_REQUIRED';
+    return (
+      <main className="login-container">
+        <section className="card">
+          <h1>{verification ? 'Ověř e-mail' : 'Přístup k pilotu'}</h1>
+          <p>{authGate.message}</p>
+          {authNotice && <p role="status">{authNotice}</p>}
+          {authError && <p role="alert">{authError}</p>}
+          <button type="button" className="btn" disabled={authPending} onClick={retryPilotAccess}>
+            {verification ? 'E-mail je ověřený' : 'Znovu ověřit přístup'}
+          </button>
+          {verification && (
+            <button type="button" className="btn" disabled={authPending} onClick={resendPilotVerification}>Poslat ověření znovu</button>
+          )}
+          <button type="button" className="btn" onClick={() => signOut(firebaseAuth)}>Použít jiný účet</button>
+        </section>
+      </main>
+    );
+  }
+
   if (authState === null && isProtectedTab(activeTab)) {
     return <div className="public-page">Ověřuji přihlášení…</div>;
   }
@@ -1392,6 +1586,7 @@ export default function App() {
   if (activeTab === 'landing') {
     return (
       <LandingPage
+        capabilities={capabilities}
         onLogin={() => setActiveTab('login')}
         onSample={() => setActiveTab('sample')}
       />
@@ -1435,7 +1630,7 @@ export default function App() {
           <div className="logo-icon">
             <Layers size={18} color="white" />
           </div>
-          <span className="logo-text">AuraTest AI</span>
+          <span className="logo-text">NexusSync Web Assurance</span>
         </div>
 
         {/* Menu se odhlášenému nezobrazuje.
@@ -1482,7 +1677,7 @@ export default function App() {
             onClick={() => { setActiveTab('auraguard'); }}
           >
             <Activity size={16} />
-            <span>AuraGuard Hub</span>
+            <span>NexusSync Web Assurance Hub</span>
           </button>
           <button
             className={`nav-item ${activeTab === 'evidence' ? 'active' : ''}`}
@@ -1545,7 +1740,7 @@ export default function App() {
               {activeTab === 'history' && 'Historie testů'}
               {activeTab === 'compare' && 'Porovnávání stránek (Prod vs Preview)'}
               {activeTab === 'audit' && 'Audit překladů a lokalizace'}
-              {activeTab === 'auraguard' && 'AuraGuard Hub'}
+              {activeTab === 'auraguard' && 'NexusSync Web Assurance Hub'}
               {activeTab === 'evidence' && 'Doložitelnost auditů'}
               {activeTab === 'settings' && 'Globální nastavení'}
             </h1>
@@ -1584,7 +1779,7 @@ export default function App() {
                 <button
                   className="btn"
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={printCurrentReport}
                   title={isRunning
                     ? 'Vytiskne stav v okamžiku tisku. Dokument to sám uvádí.'
                     : 'Exportovat report do PDF'}
@@ -1653,7 +1848,7 @@ export default function App() {
 
         {/* Tab panels */}
         <div className="tab-content">
-          {/* AuraGuard Hub byl jako jediná záložka přístupný bez přihlášení —
+          {/* NexusSync Web Assurance Hub byl jako jediná záložka přístupný bez přihlášení —
               a zároveň je výchozí. Anonymní uživatel tak viděl UI, které pak
               střílelo /api/monitors a /api/projects bez tokenu a 401 mizely
               v prázdném catch bloku. */}
@@ -1693,7 +1888,7 @@ export default function App() {
                           value={selectedTestType}
                           onChange={(e) => setSelectedTestType(e.target.value)}
                         >
-                          {TEST_TYPES.map(t => (
+                          {TEST_TYPES.filter((test) => isTestAvailable(test, capabilities)).map(t => (
                             <option key={t.id} value={t.id}>{t.label}</option>
                           ))}
                         </select>
@@ -1703,6 +1898,8 @@ export default function App() {
                     <div style={{ backgroundColor: '#1e1e1e', borderLeft: `4px solid ${selectedTestData.color}`, padding: '12px 16px', borderRadius: '4px', marginBottom: '16px', fontSize: '0.9rem', color: '#a1a1aa' }}>
                       {selectedTestData.desc}
                     </div>
+
+                    {selectedTestType === 'cz-newsletter' && <NewsletterEmlCheck />}
 
                     <div className="form-group-row" style={{ marginTop: '-8px' }}>
                       <div className="form-group">
@@ -1998,7 +2195,7 @@ export default function App() {
                     <h3 style={{ marginTop: '20px', color: 'var(--text-main)' }}>Probíhá audit...</h3>
                     <p style={{ color: 'var(--text-secondary)' }}>Prosím čekejte, analyzujeme cíl a shromažďujeme data.</p>
                   </div>
-                ) : (a11yResult || cookieResult || nis2Result || greenResult || craResult
+                ) : (euWebResult || a11yResult || cookieResult || nis2Result || greenResult || craResult
                      || craVulnResult || monitorPageResult || monitorFormResult
                      /* aiActResult a chaosResult tu chyběly — jejich výsledky se nikdy nezobrazily */
                      || aiActResult || chaosResult || securityAnalysisResult) ? (
@@ -2009,7 +2206,7 @@ export default function App() {
                          Výsledky Auditu
                        </h2>
                        <div style={{ display: 'flex', gap: '8px' }}>
-                         <button className="btn" type="button" onClick={() => window.print()} style={{ backgroundColor: 'var(--accent)', color: 'white', padding: '8px 16px', fontSize: '0.9rem' }}>
+                         <button className="btn" type="button" onClick={printCurrentReport} style={{ backgroundColor: 'var(--accent)', color: 'white', padding: '8px 16px', fontSize: '0.9rem' }}>
                             <Printer size={16} style={{ marginRight: '6px' }} /> Generovat PDF Report
                          </button>
                          <button className="btn" type="button" onClick={handleSendToSlack} style={{ backgroundColor: '#2eb67d', color: 'white', padding: '8px 16px', fontSize: '0.9rem' }}>
@@ -2017,6 +2214,8 @@ export default function App() {
                          </button>
                        </div>
                      </div>
+
+                     {euWebResult && <EuWebReport result={euWebResult} />}
 
                      {/* Shrnutí pro vedení — stejná data jako v PDF.
                          Sestavuje se mechanicky z verdiktů, ne modelem. */}
@@ -2634,7 +2833,10 @@ export default function App() {
               viz components/HistoryList.jsx. */}
           {user && activeTab === 'history' && (
             <div className="card" style={{ maxWidth: '900px' }}>
-              <HistoryList
+              {historyError && (
+                <p role="alert">Historii se nepodařilo načíst. <button type="button" onClick={fetchSessions}>Načíst znovu</button></p>
+              )}
+              {(!historyError || sessions.length > 0) && <HistoryList
                 sessions={sessions}
                 authFetch={authFetch}
                 onOpenDetail={(id) => { setSelectedSessionId(id); setActiveTab('agent'); }}
@@ -2642,7 +2844,7 @@ export default function App() {
                 onExportJson={stahniJson}
                 onSlack={odesliNaSlack}
                 slackNastaven={Boolean(profileSlackWebhook)}
-              />
+              />}
             </div>
           )}
 
@@ -3068,7 +3270,7 @@ export default function App() {
             </>
           )}
 
-          {/* Tab 5: AuraGuard Hub */}
+          {/* Tab 5: NexusSync Web Assurance Hub */}
           {user && activeTab === 'auraguard' && (
             <div className="auraguard-hub-layout" style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '20px', alignItems: 'start' }}>
               
@@ -3361,7 +3563,7 @@ export default function App() {
                 {/* Generátor SDK kódu */}
                 <div className="card">
                   <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <CodeIcon size={16} color="var(--accent)" /> Integrace AuraGuard SDK
+                    <CodeIcon size={16} color="var(--accent)" /> Integrace NexusSync Web Assurance SDK
                   </h3>
                   <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
                     Chcete monitorovat výskyt chyb přímo z produkčních webů od reálných uživatelů? Zaklikněte konfiguraci níže a vložte kód do své HTML šablony.
@@ -3492,7 +3694,7 @@ export default function App() {
                 <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {filteredAuraGuardEvents.length === 0 ? (
                     <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '32px', fontSize: '0.85rem' }}>
-                      Žádné přicházející události. Zde se v reálném čase zobrazí chyby ze stránek s integrovaným AuraGuard SDK.
+                      Žádné přicházející události. Zde se v reálném čase zobrazí chyby ze stránek s integrovaným NexusSync Web Assurance SDK.
                     </div>
                   ) : (
                     filteredAuraGuardEvents.map((evt) => {
@@ -3594,6 +3796,7 @@ export default function App() {
           monitorPageResult={monitorPageResult}
           monitorFormResult={monitorFormResult}
           securityAnalysisResult={securityAnalysisResult}
+          euWebResult={euWebResult}
           chaosResult={chaosResult}
           selectedTestType={selectedTestType}
           authEmail={authEmail}

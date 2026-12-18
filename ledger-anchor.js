@@ -136,7 +136,7 @@ export function recordAnchorDelivery(anchoredAt, delivered, file = ANCHOR_FILE) 
  */
 export function anchorMessage(anchor) {
   const head = [
-    'AuraGuard — ukotvení otisku záznamu auditů',
+    'NexusSync Web Assurance — ukotvení otisku záznamu auditů',
     `Čas: ${anchor.anchoredAt}`,
     `Otisk hlavy: ${anchor.headHash}`,
     `Položek v záznamu: ${anchor.recordCount}`,

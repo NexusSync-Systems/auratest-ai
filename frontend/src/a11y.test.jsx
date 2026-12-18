@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 /**
@@ -107,11 +107,12 @@ describe('Přístupnost', () => {
     expect(duplicates).toEqual([]);
   });
 
-  it('interaktivní prvky navigace jsou tlačítka, ne divy s onClick', () => {
+  it('interaktivní prvky navigace jsou tlačítka, ne divy s onClick', async () => {
     authUser = FAKE_USER;
     window.history.replaceState({}, '', '/hub');
     const { container } = render(<App />);
 
+    await waitFor(() => expect(container.querySelector('.nav-menu')).toBeTruthy());
     const nav = container.querySelector('.nav-menu');
     expect(nav).toBeTruthy();
 
@@ -125,11 +126,11 @@ describe('Přístupnost', () => {
     }
   });
 
-  it('aktivní záložka je označená aria-current, ne jen barvou', () => {
+  it('aktivní záložka je označená aria-current, ne jen barvou', async () => {
     authUser = FAKE_USER;
     window.history.replaceState({}, '', '/hub');
     const { container } = render(<App />);
-    expect(container.querySelector('.nav-item[aria-current="page"]')).toBeTruthy();
+    await waitFor(() => expect(container.querySelector('.nav-item[aria-current="page"]')).toBeTruthy());
   });
 
   it('odhlášenému se menu nezobrazuje — vedlo by na zamčené sekce', () => {
@@ -169,11 +170,12 @@ describe('Přístupnost', () => {
     expect(await screen.findByRole('button', { name: /přihlaste se/i })).toBeInTheDocument();
   });
 
-  it('stav běhu má role="status" pro oznámení screen readeru', () => {
+  it('stav běhu má role="status" pro oznámení screen readeru', async () => {
     // Ukazatel stavu je součást aplikace, ne přihlašovací stránky.
     authUser = FAKE_USER;
     window.history.replaceState({}, '', '/hub');
     const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.status-badge[role="status"]')).toBeTruthy());
     const status = container.querySelector('.status-badge[role="status"]');
 
     expect(status).toBeTruthy();

@@ -62,7 +62,7 @@ if (!VALID_AUDITS.includes(auditType)) {
   process.exit(EXIT_USAGE);
 }
 
-console.log(`\n🛡️  AuraGuard CI/CD Zabezpečení 🛡️`);
+console.log(`\n🛡️  NexusSync Web Assurance CI/CD Zabezpečení 🛡️`);
 console.log(`Cílové URL: ${url}`);
 console.log(`Spouštím audit: ${auditType.toUpperCase()}`);
 
@@ -358,7 +358,7 @@ async function runCLI() {
         },
         {
           type: 'context',
-          elements: [{ type: 'mrkdwn', text: `URL: ${url} | Spuštěno AuraGuard CLI` }]
+          elements: [{ type: 'mrkdwn', text: `URL: ${url} | Spuštěno NexusSync Web Assurance CLI` }]
         },
         {
           type: 'actions',
@@ -390,7 +390,7 @@ async function runCLI() {
       ];
       await sendSlackNotification(
         channel,
-        'AuraGuard: Nasazení zablokováno (Porušení compliance)',
+        'NexusSync Web Assurance: Nasazení zablokováno (Porušení compliance)',
         `Cílová adresa *${url}* neprošla povinnými audity.`,
         true,
         blocks,

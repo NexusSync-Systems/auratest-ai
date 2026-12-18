@@ -325,7 +325,7 @@ describe('běh agenta — nálezy a závěr patří do dokumentu', () => {
     vykresli({
       activeSession: {
         status: 'completed', bugs: [],
-        runNotes: ['Navigaci na http://169.254.169.254/ zablokoval bezpečnostní hlídač AuraGuard: privátní adresa'],
+        runNotes: ['Navigaci na http://169.254.169.254/ zablokoval bezpečnostní hlídač NexusSync Web Assurance: privátní adresa'],
       },
     });
 

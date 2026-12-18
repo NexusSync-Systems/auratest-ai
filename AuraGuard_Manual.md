@@ -1,4 +1,4 @@
-# AuraGuard - Komplexní uživatelská a technická dokumentace
+# NexusSync Web Assurance - Komplexní uživatelská a technická dokumentace
 
 **Verze:** 1.0 (Enterprise Edition)
 **Zaměření:** Web QA, EU Compliance, Security, Uptime Monitoring
@@ -7,7 +7,7 @@
 
 ## 1. Úvod do systému
 
-**AuraGuard** vznikl evolucí z projektu *AuraTest AI*. Zatímco původní verze se soustředila primárně na to, aby AI dokázala funkčně "proklikat" webovou stránku jako běžný uživatel a vygenerovala kód pro Microsoft Playwright, nová verze AuraGuard je stavěna jako **Gatekeeper pro CI/CD pipelines** (tzv. Compliance-as-a-Code). 
+**NexusSync Web Assurance** vznikl evolucí z projektu *AuraTest AI*. Zatímco původní verze se soustředila primárně na to, aby AI dokázala funkčně "proklikat" webovou stránku jako běžný uživatel a vygenerovala kód pro Microsoft Playwright, nová verze NexusSync Web Assurance je stavěna jako **Gatekeeper pro CI/CD pipelines** (tzv. Compliance-as-a-Code).
 
 Dokáže během několika sekund či minut zjistit, zda je váš kód před nasazením na server vůbec legální podle nejnovějších směrnic EU a zda neobsahuje triviální, ale kritické bezpečnostní zranitelnosti.
 
@@ -38,7 +38,7 @@ Dokáže během několika sekund či minut zjistit, zda je váš kód před nasa
 
 ## 3. Integrace přes CLI (CI/CD)
 
-AuraGuard neobsahuje pouze hezké vizuální UI. Má vlastní nástroj pro běh v konzoli/terminálu.
+NexusSync Web Assurance neobsahuje pouze hezké vizuální UI. Má vlastní nástroj pro běh v konzoli/terminálu.
 
 **Instalace (globální):**
 V kořenové složce projektu spusťte příkaz pro namapování binárky:
@@ -65,7 +65,7 @@ Pokud některý test neprojde (např. najde se zranitelnost), CLI vrátí `exit 
 
 ## 4. Lokální spuštění UI rozhraní
 
-Pokud preferujete klikání, AuraGuard UI se spouští takto:
+Pokud preferujete klikání, NexusSync Web Assurance UI se spouští takto:
 
 1. Nainstalujte všechny závislosti:
 ```bash
@@ -75,7 +75,7 @@ npm run setup
 ```bash
 npm run dev
 ```
-3. Přejděte na `http://localhost:3001`. V záložce s Ikonou štítu ("AuraGuard Audit") naleznete všechna spouštěcí tlačítka. Pro export všech výsledků naleznete ve spodní části UI tlačítko **Generovat Executive PDF Report**.
+3. Přejděte na `http://localhost:3001`. V záložce s Ikonou štítu ("NexusSync Web Assurance Audit") naleznete všechna spouštěcí tlačítka. Pro export všech výsledků naleznete ve spodní části UI tlačítko **Generovat Executive PDF Report**.
 
 ---
 *Konec dokumentu*

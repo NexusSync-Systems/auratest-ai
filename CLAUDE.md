@@ -1,4 +1,4 @@
-# CLAUDE.md – AuraGuard / AuraTest AI (auratest-ai)
+# CLAUDE.md – NexusSync Web Assurance (auratest-ai)
 
 Kontext pro Clauda při práci na tomto repu. Stav a plán jsou v `README.md`, `PLAN.md` (dvě tratě: AI Act čl. 50 a NIS2), `PLAN-DEPLOY.md`, `CODE_REVIEW.md` a `ROZHODNUTI-NIS2.md`.
 

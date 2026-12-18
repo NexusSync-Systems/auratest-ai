@@ -1,4 +1,4 @@
-# Reverzní proxy pro AuraGuard.
+# Reverzní proxy pro NexusSync Web Assurance.
 #
 # Caddy vyřídí certifikát od Let's Encrypt sám. Podmínka: doména musí mít
 # A záznam na veřejnou IP instance UŽ PŘED prvním startem, jinak ACME výzva
@@ -6,7 +6,8 @@
 #
 # Nasazení:
 #   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-#   sudo sed -i 's/auraguard.example.com/tvoje.domena.cz/' /etc/caddy/Caddyfile
+#   sudo sed -i 's/auraguard.example.com/assurance.nexusstack.eu/' /etc/caddy/Caddyfile
+#   Nastavte FIREBASE_AUTH_DOMAIN na ověřovací doménu použitého projektu.
 #   sudo systemctl reload caddy
 #
 # Ověření konfigurace bez restartu:
@@ -76,7 +77,7 @@ auraguard.example.com {
 		# přesně ten typ, který GDPR skener tohohle nástroje u cizích webů
 		# hlásí. Vlastní hosting písem to odstraní; do té doby je to tady
 		# poznamenané, ne zamlčené.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://{$FIREBASE_AUTH_DOMAIN:auratest-ai-86058.firebaseapp.com}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
 		# Neprozrazovat, co pod tím běží.
 		-Server
