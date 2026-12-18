@@ -58,7 +58,7 @@
     "@azure/storage-blob": "12.34.0",
     "@opentelemetry/sdk-trace-node": "2.12.1",
     "cors": "^2.8.5",
-    "diff": "^5.2.0",
+    "diff": "^9.0.0",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "firebase-admin": "^14.3.0",
